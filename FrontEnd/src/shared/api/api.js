@@ -20,15 +20,61 @@ import {
 /** @param {string | undefined} configuredUrl @param {boolean} isDevelopment @param {string} developmentUrl */
 export function resolveApiBaseUrl(configuredUrl, isDevelopment, developmentUrl = '') {
   const configured = configuredUrl?.trim();
-  if (configured) return configured.replace(/\/+$/, '');
-  return isDevelopment ? developmentUrl : '';
+  const candidate = (configured || (isDevelopment ? developmentUrl : '')).trim();
+  const invalidUrl = () =>
+    new TypeError('VITE_API_URL deve ser uma URL HTTP(S) absoluta ou um caminho iniciado por /.');
+  if (candidate.startsWith('//')) throw invalidUrl();
+
+  const base = candidate.replace(/\/+$/, '');
+  if (!base) return '';
+
+  if (base.startsWith('/') && !base.startsWith('//')) {
+    try {
+      const parsed = new URL(base, 'https://timetracker.invalid');
+      if (
+        parsed.origin === 'https://timetracker.invalid' &&
+        !base.includes('?') &&
+        !base.includes('#')
+      ) {
+        return base;
+      }
+    } catch {
+      // A configuração inválida abaixo não inclui o valor para evitar expor credenciais.
+    }
+    throw invalidUrl();
+  }
+
+  if (!/^https?:\/\//i.test(base)) throw invalidUrl();
+  try {
+    const parsed = new URL(base);
+    if (
+      ['http:', 'https:'].includes(parsed.protocol) &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.search &&
+      !parsed.hash &&
+      !base.includes('?') &&
+      !base.includes('#')
+    ) {
+      return base;
+    }
+  } catch {
+    // A configuração inválida abaixo não inclui o valor para evitar expor credenciais.
+  }
+  throw invalidUrl();
 }
 
-const API_BASE_URL = resolveApiBaseUrl(
-  import.meta.env.VITE_API_URL,
-  import.meta.env.DEV,
-  import.meta.env.DEV ? 'http://localhost:8000' : '',
-);
+/** @param {string} apiBaseUrl @param {string} pageUrl */
+export function isMixedContentApiUrl(apiBaseUrl, pageUrl) {
+  if (!apiBaseUrl) return false;
+  try {
+    const page = new URL(pageUrl);
+    return page.protocol === 'https:' && new URL(apiBaseUrl, page).protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 const TIMEOUT = 15000;
 
 /**
@@ -47,6 +93,22 @@ export class ApiError extends Error {
     this.detail = detail;
   }
 }
+
+const API_BASE_URL_CONFIG = (() => {
+  try {
+    return {
+      value: resolveApiBaseUrl(
+        import.meta.env.VITE_API_URL,
+        import.meta.env.DEV,
+        import.meta.env.DEV ? 'http://localhost:8000' : '',
+      ),
+      error: null,
+    };
+  } catch (error) {
+    return { value: '', error };
+  }
+})();
+const API_BASE_URL = API_BASE_URL_CONFIG.value;
 
 /** @param {number} status */
 function httpErrorMessage(status) {
@@ -98,6 +160,18 @@ async function request(
   { signal, omitErrorDetails = false, authenticated = false, ...options } = {},
   read = (response) => response.json(),
 ) {
+  if (API_BASE_URL_CONFIG.error) {
+    throw new ApiError('A configuração VITE_API_URL é inválida.', {
+      type: 'client',
+      cause: API_BASE_URL_CONFIG.error,
+    });
+  }
+  if (typeof window !== 'undefined' && isMixedContentApiUrl(API_BASE_URL, window.location.href)) {
+    throw new ApiError('Use uma VITE_API_URL HTTPS ao acessar o Frontend por HTTPS.', {
+      type: 'client',
+    });
+  }
+
   const accessToken = authenticated ? readManagerAccessToken() : null;
   if (authenticated && !accessToken) {
     notifyAuthenticationRequired();

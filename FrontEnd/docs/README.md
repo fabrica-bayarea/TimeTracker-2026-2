@@ -1,10 +1,10 @@
 # Documentação do Frontend
 
-Este índice organiza a documentação técnica do Frontend do TimeTracker. Revisão documental realizada em **07/11/2026**, no HEAD **c05d282**. O código funcional mais recente usado como evidência está no commit **c47346a**; o commit seguinte registra documentação e não altera código.
+Este índice organiza a documentação técnica do Frontend do TimeTracker. Revisado em **30/11/2026** sobre a branch `main`, commit base **da8a590**. O ciclo atual registra as alterações ainda não commitadas em [Alterações](ALTERACOES.md); o código do Backend local permanece no merge **db4f383**.
 
 ## Estado geral
 
-Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de colaboradores da equipe estão implementados no Frontend. Na auditoria de 30/11/2026, o PR #163 confirmou persistência de Task/intervalo no novo endpoint de sync, mas o Agent deste checkout ainda não usa essa rota e a API de leitura não expõe analytics por Task. Jornada, produtividade e timeline permanecem indisponíveis em produção, conforme FE-02/issue #157. A homologação real de API, CORS e HTTPS permanece pendente em FE-01/issue #141. `npm run check` aprovou 372 testes Vitest e o build; Playwright aprovou 34 cenários locais, com 2 de API real ignorados por falta de ambiente/credenciais. Consulte [Pendências do Backend](PENDENCIAS_BACKEND.md) e [Pendências do Frontend](PENDENCIAS_FRONTEND.md) para evidência e contratos esperados.
+Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de colaboradores da equipe estão implementados no Frontend. O PR #163 persiste Task/intervalo pelo endpoint de sync, mas o Agent deste checkout ainda usa a rota legada e a API de leitura não expõe analytics por Task. Jornada, produtividade e timeline permanecem indisponíveis em produção, conforme FE-02/issue #157. A homologação real de API, CORS e HTTPS permanece pendente em FE-01/issue #141. Na execução de 30/11/2026, `npm run check` aprovou 384 testes Vitest e o build; Playwright aprovou 34 cenários locais, com 2 testes de API real ignorados por ausência de ambiente e credenciais. Consulte [Pendências do Backend](PENDENCIAS_BACKEND.md), [Pendências do Frontend](PENDENCIAS_FRONTEND.md) e [Testes](TESTES.md) para limites e evidências.
 
 ## Índice
 

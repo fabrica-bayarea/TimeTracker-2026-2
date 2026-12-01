@@ -11,6 +11,12 @@ describe('fmtDuration', () => {
     expect(fmtDuration(60)).toBe('0h 01min');
   });
 
+  it('formats 90 minutes and preserves totals above 24 hours', () => {
+    expect(fmtDuration(5400)).toBe('1h 30min');
+    expect(fmtDuration(86400)).toBe('24h 00min');
+    expect(fmtDuration(90000)).toBe('25h 00min');
+  });
+
   it('returns an em dash for negative, fractional, unsafe or non-finite values', () => {
     expect(fmtDuration(-1)).toBe('—');
     expect(fmtDuration('invalid')).toBe('—');

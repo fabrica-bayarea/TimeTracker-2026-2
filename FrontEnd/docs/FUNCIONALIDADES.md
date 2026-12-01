@@ -1,6 +1,6 @@
 # Funcionalidades do Frontend
 
-Inventário do comportamento observável no código funcional do commit **c47346a**. O HEAD **c05d282** registra apenas documentação. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada.
+Inventário do comportamento observável em **30/11/2026**, sobre a branch `main`, commit base **da8a590**. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada.
 
 ## Login e sessão
 

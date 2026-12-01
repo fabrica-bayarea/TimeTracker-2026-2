@@ -1,12 +1,13 @@
 # Contratos da API usados pelo Frontend
 
-Este documento descreve rotas encontradas no Backend e chamadas do cliente web. Revisado em **30/11/2026** com o PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) integrado no HEAD **db4f383**. Para contratos de desenvolvimento que ainda não existem no Backend, consulte a seção [Demonstrações e propostas](#demonstrações-e-propostas).
+Este documento descreve rotas encontradas no Backend e chamadas do cliente web. Revisado em **30/11/2026** com o PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) integrado no Backend no merge **db4f383**; o Frontend parte do commit **da8a590**. Para contratos de desenvolvimento que ainda não existem no Backend, consulte a seção [Demonstrações e propostas](#demonstrações-e-propostas).
 
 ## Convenções
 
 - “Backend implementado” significa que a rota está declarada no código atual do checkout.
 - “Consumido” indica que api.js chama essa rota em produção. Chamadas do cliente MSW não contam como integração de produção.
 - O cliente valida formatos relevantes em validators.js e envia Bearer nas operações marcadas como autenticadas.
+- `VITE_API_URL` vazio usa `http://localhost:8000` em desenvolvimento e same-origin no build de produção. Um valor configurado pode ser uma URL HTTP(S) absoluta sem credenciais, query ou fragmento, ou um caminho iniciado por `/`; configuração inválida gera erro local antes de enviar `fetch`. Barras finais são removidas. Em uma página HTTPS, uma base HTTP é bloqueada antes da requisição para evitar mixed content; API HTTP permanece disponível em desenvolvimento local HTTP.
 - As rotas privadas de gestores validam JWT/audiência e escopam usuários, atividades, resumo, exportações e Tasks pelo gestor. Isso foi implementado localmente pelo PR #148, mas não foi homologado contra ambiente real nesta auditoria.
 - /config/* é uma exceção: o cliente envia Bearer, mas os routers atuais do Backend não exigem token nem escopam a configuração.
 

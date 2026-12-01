@@ -1,6 +1,6 @@
 # Arquitetura do Frontend
 
-Este documento descreve a arquitetura presente no código funcional do commit **c47346a**. O HEAD **c05d282** acrescenta documentação. Para a visão funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
+Este documento descreve a arquitetura observada em **30/11/2026**, sobre a branch `main`, commit base **da8a590**. As alterações deste ciclo estão registradas em [Alterações](ALTERACOES.md). Para a visão funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
 
 ## Plataforma e entrada
 
@@ -25,7 +25,7 @@ Dependências permitidas: app pode compor features e shared; features podem usar
 
 ## Comunicação com a API
 
-[api.js](../src/shared/api/api.js) é o cliente HTTP de produção. Ele define timeout de 15 segundos, AbortController, mensagens seguras para falhas HTTP, validação de payload/resposta e leitura 204 sem corpo. Sessão ausente gera erro 401 local; resposta 401 em rota autenticada encerra a sessão. 403 permanece distinto de 401.
+[api.js](../src/shared/api/api.js) é o cliente HTTP de produção. Ele valida `VITE_API_URL`, impede mixed content quando a página usa HTTPS, define timeout de 15 segundos, AbortController, mensagens seguras para falhas HTTP, validação de payload/resposta e leitura 204 sem corpo. Sessão ausente gera erro 401 local; resposta 401 em rota autenticada encerra a sessão. 403 permanece distinto de 401. Uma base inválida produz erro local sem enviar a requisição nem repetir o valor configurado.
 
 As telas solicitam dados independentes em paralelo e preservam respostas parciais quando outra fonte falha. Hooks cancelam consultas ao trocar filtros ou sair da página e descartam respostas antigas. Cancelar no cliente não desfaz uma mutação já processada pelo servidor.
 

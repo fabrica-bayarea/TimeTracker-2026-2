@@ -1,8 +1,8 @@
 # Pendências do Frontend
 
-Fonte única para trabalho ainda necessário na aplicação web. Revisada em **30/11/2026**, com código no HEAD **db4f383**. Testes com MSW/Playwright verificam cliente e telas; não comprovam autorização, persistência ou CORS de uma API implantada.
+Fonte única para trabalho ainda necessário na aplicação web. Revisada em **30/11/2026** sobre a branch `main`, commit base **da8a590**; o Backend local está no merge **db4f383**. Testes com MSW/Playwright verificam cliente e telas; não comprovam autorização, persistência ou CORS de uma API implantada.
 
-Na consulta ao repositório oficial em 30/11/2026, a issue [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157) estava em backlog e a [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141) aberta. O PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) estava integrado. Esse estado oficial não substitui a classificação técnica abaixo.
+Na consulta ao repositório oficial em 30/11/2026, a issue [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157) permanecia aberta no backlog e a [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141) estava aberta após reabertura. O PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) estava integrado. Esse estado oficial não substitui a classificação técnica abaixo.
 
 ## Resumo
 
@@ -17,7 +17,7 @@ Na consulta ao repositório oficial em 30/11/2026, a issue [#157](https://github
 
 **Status:** Bloqueado por ambiente externo. **Prioridade:** P1. **Responsável:** Frontend com Backend/Infra. **Issues:** [#131](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/131), [#132](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/132), [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141). **Evidências:** [ManagerSession](../src/shared/auth/ManagerSession.jsx), [api.js](../src/shared/api/api.js), [teste de API real](../e2e/real-api.spec.js), [BE-03](PENDENCIAS_BACKEND.md#be-03--configurar-cors-e-deploy-https-por-ambiente).
 
-**Estado atual:** login, validação via /auth/me, logout, Bearer, guardas de página, CRUD de Tasks e atribuição usando /users/ estão implementados e cobertos localmente. `VITE_API_URL` está vazio no ambiente local, então o fallback em desenvolvimento é `http://localhost:8000`; o build de produção sem configuração usa a mesma origem. Não há configuração de E2E real nem credenciais descartáveis no ambiente atual. A integração não está comprovada. CORS com `allow_origins=["*"]` e credenciais habilitadas no Backend e a ausência de deploy HTTPS permanecem dependências de Backend/Infra, descritas em [BE-03](PENDENCIAS_BACKEND.md#be-03--configurar-cors-e-deploy-https-por-ambiente).
+**Estado atual:** login, validação via /auth/me, logout, Bearer, guardas de página, CRUD de Tasks e atribuição usando /users/ estão implementados e cobertos localmente. `VITE_API_URL` está vazio e não há arquivo `.env`; o fallback em desenvolvimento é `http://localhost:8000`, e o build de produção sem configuração usa a mesma origem. URL malformada é rejeitada antes do `fetch`, e API HTTP é bloqueada em página HTTPS. A suíte local passou com 34 cenários e 2 testes reais ignorados; `RUN_REAL_API`, `REAL_API_EMAIL` e `REAL_API_PASSWORD` não estão configurados. A integração não está comprovada. CORS com `allow_origins=["*"]` e credenciais habilitadas no Backend e a ausência de deploy HTTPS permanecem dependências de Backend/Infra, descritas em [BE-03](PENDENCIAS_BACKEND.md#be-03--configurar-cors-e-deploy-https-por-ambiente).
 
 **Trabalho restante:** configurar API, banco e gestores de teste descartáveis; executar o E2E real e completar verificações de dois gestores, autorização cruzada, 401/403, CRUD, exportações e CORS. Testar o fluxo do Agent após o cliente desktop se alinhar ao contrato.
 

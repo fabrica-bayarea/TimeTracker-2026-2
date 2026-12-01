@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, resolveApiBaseUrl } from './api';
+import { api, isMixedContentApiUrl, resolveApiBaseUrl } from './api';
 import { MANAGER_ACCESS_TOKEN_KEY } from '../auth/sessionStorage';
 
 const ACCESS_TOKEN = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYW5hZ2VyIn0.${'A'.repeat(43)}`;
@@ -11,6 +11,7 @@ beforeEach(() => {
 afterEach(() => {
   sessionStorage.removeItem(MANAGER_ACCESS_TOKEN_KEY);
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -55,6 +56,68 @@ describe('cliente da API', () => {
       'https://api.example.com',
     );
     expect(resolveApiBaseUrl('/api/', false)).toBe('/api');
+  });
+
+  it('identifica HTTP em uma página HTTPS e permite HTTP local ou same-origin seguro', () => {
+    expect(isMixedContentApiUrl('http://api.example.com', 'https://dashboard.example.com')).toBe(
+      true,
+    );
+    expect(isMixedContentApiUrl('https://api.example.com', 'https://dashboard.example.com')).toBe(
+      false,
+    );
+    expect(isMixedContentApiUrl('/api', 'https://dashboard.example.com')).toBe(false);
+    expect(isMixedContentApiUrl('http://localhost:8000', 'http://localhost:5173')).toBe(false);
+    expect(isMixedContentApiUrl('http://api.example.com', 'invalid-page-url')).toBe(false);
+  });
+
+  it('impede a chamada HTTP mista antes de enviar fetch', async () => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000');
+    vi.resetModules();
+    vi.stubGlobal('window', { location: { href: 'https://dashboard.example.com/' } });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { api: insecureConfiguredApi } = await import('./api');
+
+    await expect(insecureConfiguredApi.users()).rejects.toMatchObject({
+      type: 'client',
+      message: 'Use uma VITE_API_URL HTTPS ao acessar o Frontend por HTTPS.',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'api.example.com',
+    '//api.example.com',
+    '///',
+    'ftp://api.example.com',
+    'https://api.example.com?tenant=test',
+    '/api?tenant=test',
+    'https://usuario:senha@api.example.com',
+    'http://[',
+  ])('rejeita uma URL base inválida sem repetir seu valor (%s)', (value) => {
+    let error;
+    try {
+      resolveApiBaseUrl(value, false);
+    } catch (cause) {
+      error = cause;
+    }
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error.message).toContain('VITE_API_URL');
+    expect(error.message).not.toContain(value);
+  });
+
+  it('classifica uma VITE_API_URL inválida antes de chamar fetch', async () => {
+    vi.stubEnv('VITE_API_URL', 'endereco-invalido');
+    vi.resetModules();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { api: invalidConfiguredApi } = await import('./api');
+
+    await expect(invalidConfiguredApi.users()).rejects.toMatchObject({
+      type: 'client',
+      message: 'A configuração VITE_API_URL é inválida.',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('registers a manager using the ManagerOut contract', async () => {
