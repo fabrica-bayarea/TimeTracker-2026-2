@@ -53,7 +53,11 @@
  * }} AttendanceUser
  */
 
-/** @typedef {{ date: string, timezone: 'America/Sao_Paulo', as_of: string, users: AttendanceUser[] }} Attendance */
+/**
+ * Candidate response shape only; the Backend does not currently expose
+ * GET /dashboard/attendance.
+ * @typedef {{ date: string, timezone: 'America/Sao_Paulo', as_of: string, users: AttendanceUser[] }} Attendance
+ */
 
 /** @typedef {{ task_id: string, description: string, total_seconds: number }} TaskHoursEntry */
 

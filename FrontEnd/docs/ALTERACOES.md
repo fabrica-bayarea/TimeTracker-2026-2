@@ -1,5 +1,19 @@
 # Alterações do frontend
 
+## 30/11/2026
+
+### Auditoria do PR #163 e issues #157/#141
+
+- Consultados PR #163, issues #157 e #141 e os diretórios Backend e Agent somente para leitura. O PR #163 persiste `task_id`, `scope`, `started_at`, `ended_at`, calcula `duration_seconds` e grava `captured_at` no sync; os endpoints de leitura continuam sem expor eventos por Task. O Agent ainda envia pela rota legada e não inclui os novos campos.
+- Confirmado que `/dashboard/tasks-summary` e `/dashboard/attendance` não estão declarados no Backend. A integração de analytics foi classificada como bloqueada por dependência; o Frontend não passa a chamar essas rotas em produção. Produtividade e timeline também ficam indisponíveis até existir contrato e regra de negócio.
+- Atualizada a mensagem do card Tempo por Task para distinguir persistência no sync de exposição em endpoints de leitura. Atualizados os contratos candidatos e as pendências Backend/Frontend com parâmetros, campos, autenticação, respostas esperadas, equipes responsáveis e critérios de aceite.
+- Revisados `VITE_API_URL`, envio Bearer, erros HTTP/rede, filtros, validadores e fusos. A URL configurada está vazia no ambiente local; o fallback de desenvolvimento é localhost e o build de produção usa mesma origem. CORS com wildcard/credenciais no Backend e falta de ambiente HTTPS/E2E real seguem externos.
+- O teste de API real permaneceu sem execução: RUN_REAL_API, credenciais descartáveis e VITE_API_URL não estão configurados. Nenhum endpoint real foi chamado e nenhuma integração real foi declarada como concluída.
+
+**Arquivos alterados:** `src/features/dashboard/components/TaskSummaryCard.jsx` e teste; `src/shared/api/contracts.js`; `e2e/real-api.spec.js`; `docs/README.md`, `docs/CONTRATOS_API.md`, `docs/PENDENCIAS_BACKEND.md`, `docs/PENDENCIAS_FRONTEND.md` e este histórico.
+
+**Testes desta revisão:** `npm run check` passou (lint, Prettier, typecheck, 372 testes Vitest, cobertura 93,99% statements, 90,9% branches, 95,17% functions e 96,39% lines, build e 4 verificações de bundle). `npm run test:e2e` passou com 34 cenários aprovados e 2 testes de API real ignorados por ausência de `RUN_REAL_API`/credenciais. Nenhuma API real foi chamada.
+
 ## 07/11/2026
 
 ### Consolidação documental

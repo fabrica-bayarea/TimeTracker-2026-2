@@ -25,9 +25,9 @@ export function TaskSummaryCard({
         </h2>
         <div className="mt-3">
           <IntegrationNotice>
-            A API não fornece uma consulta real de duração por Task. As atividades ainda não
-            persistem `task_id`, e essa consolidação também precisa ser escopada ao gestor
-            autenticado.
+            A API não fornece uma consulta real de duração por Task. O Backend já persiste `task_id`
+            nas atividades sincronizadas, mas os endpoints de leitura não expõem esse vínculo nem
+            oferecem uma agregação escopada ao gestor autenticado.
           </IntegrationNotice>
         </div>
       </section>

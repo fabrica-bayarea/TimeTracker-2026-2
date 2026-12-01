@@ -1,6 +1,6 @@
 # Contratos da API usados pelo Frontend
 
-Este documento descreve rotas encontradas no Backend e chamadas do cliente web em produção no commit **c47346a**. O HEAD **c05d282** contém a revisão documental. Para contratos de desenvolvimento que ainda não existem no Backend, consulte a seção [Demonstrações e propostas](#demonstrações-e-propostas).
+Este documento descreve rotas encontradas no Backend e chamadas do cliente web. Revisado em **30/11/2026** com o PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) integrado no HEAD **db4f383**. Para contratos de desenvolvimento que ainda não existem no Backend, consulte a seção [Demonstrações e propostas](#demonstrações-e-propostas).
 
 ## Convenções
 
@@ -44,6 +44,8 @@ GET /users/ retorna colaboradores filtrados pela identidade do gestor. O Fronten
 
 GET /activities/realtime não recebe filtros. RealtimeEntry contém username, hostname, process_name, window_title, category, is_idle, seconds_since_last_activity e status. A implementação emite online, ausente e offline; o comentário de schema não enumera offline. O valor representa atividade aproximada e não confirma conexão de máquina. Consulte [BE-10](PENDENCIAS_BACKEND.md#be-10--separar-inatividade-de-conexão-do-agent).
 
+O PR #163 adicionou `POST /activities/sync`, autenticado por token de Agent, para enviar lotes com `task_id?`, `scope`, `started_at` e `ended_at`. O Backend calcula `duration_seconds`, define `captured_at` como `ended_at` e persiste esses valores; a resposta confirma IDs e quantidades, sem devolver os eventos. Essa persistência não os torna disponíveis para leitura pelo Dashboard: `GET /activities/realtime` não os expõe e `/dashboard/summary` só agrega por categoria. O Agent neste checkout continua usando `POST /activities/` e não envia os campos de Task/intervalo.
+
 GET /dashboard/summary exige date no formato AAAA-MM-DD e aceita username opcional. A resposta contém total diário e categorias, não Task, jornada nem período arbitrário. A query atual agrupa por date(captured_at) sem declarar fuso de negócio; consulte [BE-07](PENDENCIAS_BACKEND.md#be-07--definir-captura-futura-e-fuso-do-dia-de-negócio).
 
 ### Tasks
@@ -72,12 +74,12 @@ As respostas de JSON passam por validadores de formato. Chamadas têm timeout, A
 
 Os caminhos abaixo não são contratos do Backend nem são chamados pelo api.js de produção. Eles aparecem em dev-mocks/client.js e handlers.js sob o modo de desenvolvimento/MSW:
 
-| Caminho candidato            | Uso de desenvolvimento                           | Situação do Backend                                          |
-| ---------------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
-| GET /dashboard/tasks-summary | Retorna resumo simulado vazio; filtros validados | Não implementado; esperado pela issue #140, depende de BE-12 |
-| GET /dashboard/attendance    | Exercita estados de presença com fixtures        | Não implementado                                             |
-| GET /dashboard/task-hours    | Exercita schema de horas com lista vazia         | Não implementado                                             |
-| GET /agents/status           | Demonstra estados fixos de Agent                 | Não implementado                                             |
+| Caminho candidato            | Uso de desenvolvimento                           | Situação do Backend                                                                                                              |
+| ---------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET /dashboard/tasks-summary | Retorna resumo simulado vazio; filtros validados | Não implementado; esperado pela issue [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157), depende de BE-12 |
+| GET /dashboard/attendance    | Exercita estados de presença com fixtures        | Não implementado                                                                                                                 |
+| GET /dashboard/task-hours    | Exercita schema de horas com lista vazia         | Não implementado                                                                                                                 |
+| GET /agents/status           | Demonstra estados fixos de Agent                 | Não implementado                                                                                                                 |
 
 Essas respostas exercitam estados da interface, não produtividade, presença, persistência nem integração real. O contrato de Task analytics, seu armazenamento e sua semântica precisam ser aprovados antes de marcar uma rota como oficial. Consulte [Pendências Backend](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-agregação-real-por-task).
 
@@ -86,7 +88,10 @@ Essas respostas exercitam estados da interface, não produtividade, presença, p
 As formas abaixo foram propostas em revisões anteriores para discussão. Não são OpenAPI publicado, payload garantido nem integração disponível no cliente de produção.
 
 - **GET /dashboard/attendance?date=AAAA-MM-DD&username=...**: sugestão de resposta com date, timezone, as_of e users com username, first_activity_at e last_activity_at. America/Sao_Paulo era a sugestão de fuso. Horários seriam primeiro/último registro capturado, não início/fim formal da jornada. Ver [BE-14](PENDENCIAS_BACKEND.md#be-14--fornecer-resumo-diário-de-primeiro-e-último-registro).
+- **GET /dashboard/tasks-summary?date=AAAA-MM-DD&username=...&task_id=...**: forma candidata para a #157, autenticada por JWT de gestor e escopada à equipe; resposta candidata `{date, timezone, tasks:[{task_id, title, total_seconds, collaborators}]}`. O fuso do dia, definição dos segundos, inclusão de atividade sem Task e regra para Task removida precisam de aprovação. Não existe rota nem schema Backend; `api.js` não chama esse caminho.
 - **GET /dashboard/task-hours?start_date=...&end_date=...&username=...&task_id=...**: sugestão histórica de intervalo inclusivo, timezone e tasks com task_id, description e total_seconds; sem ordenação por produtividade ou ranking. O limite de datas, quais eventos contam como duração, Tasks sem registros e eventos sem task_id permanecem decisões de produto/Backend.
 - **GET /agents/status?username=...**: sugestão de lista por máquina com username, hostname, last_record_at e connection_status. offline após mais de 900 segundos era uma hipótese da proposta, dependente de instante de recebimento do servidor; não é regra implementada.
+
+Produtividade por Task e timeline também não têm rotas/leitura aprovadas. O Frontend conserva formas de apresentação candidatas e os componentes mostram a dependência sem solicitar endpoints inexistentes em produção. `productive_seconds` exige regra explícita; não é derivado de `is_idle`. Consulte [BE-12](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-analytics-reais-por-task).
 
 As propostas antigas de CRUD autenticado e de associação foram substituídas pelos contratos atuais /tasks/* e POST /collaborators/associate. GET /auth/association-code e POST /associate/ não são rotas atuais do Backend.

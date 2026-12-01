@@ -4,7 +4,7 @@ Este índice organiza a documentação técnica do Frontend do TimeTracker. Revi
 
 ## Estado geral
 
-Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de colaboradores da equipe estão implementados no Frontend e nos contratos locais. A última execução registrada em 07/11/2026 aprovou 372 testes Vitest e 34 cenários E2E; dois cenários opt-in de API real foram ignorados. Não há homologação da API real, implantação HTTPS nem métricas reais por Task. A seleção de Tasks no Agent e o envio de task_id ainda não estão integrados. Configurações e categorias continuam globais no Backend observado. Os documentos de requisitos divergem sobre PWA; essa decisão está em FE-04.
+Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de colaboradores da equipe estão implementados no Frontend. Na auditoria de 30/11/2026, o PR #163 confirmou persistência de Task/intervalo no novo endpoint de sync, mas o Agent deste checkout ainda não usa essa rota e a API de leitura não expõe analytics por Task. Jornada, produtividade e timeline permanecem indisponíveis em produção, conforme FE-02/issue #157. A homologação real de API, CORS e HTTPS permanece pendente em FE-01/issue #141. `npm run check` aprovou 372 testes Vitest e o build; Playwright aprovou 34 cenários locais, com 2 de API real ignorados por falta de ambiente/credenciais. Consulte [Pendências do Backend](PENDENCIAS_BACKEND.md) e [Pendências do Frontend](PENDENCIAS_FRONTEND.md) para evidência e contratos esperados.
 
 ## Índice
 

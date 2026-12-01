@@ -18,7 +18,22 @@ async function signIn(page) {
 
 test('consulta a API real pelo navegador e confere os contratos disponíveis', async ({ page }) => {
   const errors = [];
+  const protectedRequests = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      request.method() !== 'OPTIONS' &&
+      ['/auth/me', '/users/', '/activities/realtime', '/dashboard/summary', '/config/'].includes(
+        url.pathname,
+      )
+    ) {
+      protectedRequests.push({
+        path: url.pathname,
+        hasBearer: /^Bearer\s+\S+$/i.test(request.headers().authorization || ''),
+      });
+    }
+  });
   await signIn(page);
   await expect(page.getByText('Aguardando primeira atualização')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -28,6 +43,10 @@ test('consulta a API real pelo navegador e confere os contratos disponíveis', a
     .click();
   await expect(page.getByLabel('Intervalo de captura (segundos)')).toBeVisible();
   expect(errors).toEqual([]);
+  expect(protectedRequests.some(({ path }) => path === '/auth/me')).toBe(true);
+  expect(protectedRequests.filter(({ hasBearer }) => !hasBearer).map(({ path }) => path)).toEqual(
+    [],
+  );
 });
 
 test('baixa CSV e PDF reais com tipo e conteúdo básico válidos', async ({ page }) => {
