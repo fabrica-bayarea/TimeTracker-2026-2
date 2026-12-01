@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { DashboardStatusNotice } from './DashboardStatusNotice';
 
-it('explica que leitura recente não confirma desconexão do Agent nem equipe vinculada', () => {
+it('explica o escopo autenticado e que leitura recente não confirma desconexão do Agent', () => {
   render(<DashboardStatusNotice />);
-  expect(screen.getByText(/lista da API é global/)).toBeInTheDocument();
+  expect(screen.getByText(/devem retornar somente sua equipe/)).toBeInTheDocument();
   expect(screen.getByText(/Offline não confirma que o Agent perdeu conexão/)).toBeInTheDocument();
 });

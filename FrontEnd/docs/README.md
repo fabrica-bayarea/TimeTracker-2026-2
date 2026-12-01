@@ -1,10 +1,10 @@
 # Documentação do Frontend
 
-Este índice organiza a documentação técnica do Frontend do TimeTracker. Revisado em **30/11/2026** sobre a branch `main`, commit base **da8a590**. O ciclo atual registra as alterações ainda não commitadas em [Alterações](ALTERACOES.md); o código do Backend local permanece no merge **db4f383**.
+Este índice organiza a documentação técnica do Frontend do TimeTracker. A atualização incremental de analytics utiliza o commit base **d331e29**; o código do Backend consultado permanece no merge **db4f383**. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) para as novas implementações, instruções de ativação e resultados independentes desta revisão.
 
 ## Estado geral
 
-Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de colaboradores da equipe estão implementados no Frontend. O PR #163 persiste Task/intervalo pelo endpoint de sync, mas o Agent deste checkout ainda usa a rota legada e a API de leitura não expõe analytics por Task. Jornada, produtividade e timeline permanecem indisponíveis em produção, conforme FE-02/issue #157. A homologação real de API, CORS e HTTPS permanece pendente em FE-01/issue #141. Na execução de 30/11/2026, `npm run check` aprovou 384 testes Vitest e o build; Playwright aprovou 34 cenários locais, com 2 testes de API real ignorados por ausência de ambiente e credenciais. Consulte [Pendências do Backend](PENDENCIAS_BACKEND.md), [Pendências do Frontend](PENDENCIAS_FRONTEND.md) e [Testes](TESTES.md) para limites e evidências.
+Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de colaboradores da equipe estão implementados no Frontend. O PR #163 persiste Task/intervalo pelo endpoint de sync, mas o Agent deste checkout ainda usa a rota legada e a API de leitura não expõe analytics por Task. O cliente autenticado e os componentes de jornada e resumo por Task estão preparados, com ativação explícita e desativada por padrão. Produtividade e timeline permanecem sem contratos publicados. A homologação real de API, CORS e HTTPS permanece pendente em FE-01/issue #141 e FE-02/issue #157. Os 384 testes Vitest e 34 E2E locais aprovados em 30/11/2026 correspondem à execução anterior, não a este pacote. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Pendências do Backend](PENDENCIAS_BACKEND.md), [Pendências do Frontend](PENDENCIAS_FRONTEND.md) e [Testes](TESTES.md) para limites e evidências.
 
 ## Índice
 
@@ -12,13 +12,13 @@ Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de col
 | --------------------------------------------- | ---------------------------------------------------------------- |
 | [Pendências Backend](PENDENCIAS_BACKEND.md)   | Trabalho do Backend e decisões externas que bloqueiam o Frontend |
 | [Pendências Frontend](PENDENCIAS_FRONTEND.md) | Trabalho, integração ou validação atribuídos ao Frontend         |
-| [Alterações](ALTERACOES.md)                   | Histórico único e cronológico do projeto                         |
+| [Alterações](ALTERACOES.md)                   | Histórico cronológico do projeto                                 |
 | [Arquitetura](ARQUITETURA.md)                 | Camadas, fluxos e limites técnicos vigentes                      |
 | [Contratos da API](CONTRATOS_API.md)          | Endpoints consumidos, payloads, respostas e status               |
 | [Funcionalidades](FUNCIONALIDADES.md)         | Inventário do comportamento visível por módulo                   |
 | [Testes](TESTES.md)                           | Suítes, comandos, último resultado e limites de validação        |
 
-Para entender o comportamento atual, consulte primeiro [Funcionalidades](FUNCIONALIDADES.md), depois [Arquitetura](ARQUITETURA.md) e [Contratos da API](CONTRATOS_API.md). Use as duas listas de pendências para trabalho aberto e [Alterações](ALTERACOES.md) para decisões e estados históricos.
+Para entender o comportamento atual, consulte primeiro [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Funcionalidades](FUNCIONALIDADES.md), [Arquitetura](ARQUITETURA.md) e [Contratos da API](CONTRATOS_API.md). Os registros anteriores de implementação e testes devem ser interpretados com a data e o commit indicados. Use as duas listas de pendências para trabalho aberto e [Alterações](ALTERACOES.md) para decisões e estados históricos.
 
 ## Convenções de estado
 
@@ -35,7 +35,7 @@ O estado oficial de uma Issue no GitHub não equivale ao estado técnico. Uma im
 ## Manutenção
 
 1. Registre novas dependências do Backend apenas em [Pendências Backend](PENDENCIAS_BACKEND.md) e trabalho exclusivo da aplicação em [Pendências Frontend](PENDENCIAS_FRONTEND.md).
-2. Registre mudanças efetivas em [Alterações](ALTERACOES.md), adicionando-as à seção da data existente.
+2. Registre mudanças efetivas em [Alterações](ALTERACOES.md), adicionando-as à seção da data existente. O relatório desta entrega incremental está em [Atualização de analytics](ATUALIZACAO_ANALYTICS.md).
 3. Mantenha contratos, arquitetura e funcionalidades em seus documentos principais.
 4. Atualize em [Testes](TESTES.md) somente estratégia e resultados realmente executados, com commit e ambiente.
 5. Retire da lista ativa itens comprovadamente concluídos; preserve decisões relevantes no histórico.

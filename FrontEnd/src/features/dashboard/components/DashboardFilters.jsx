@@ -15,6 +15,7 @@ export function DashboardFilters({
   onTaskChange,
   updatedAt,
   refreshing,
+  analyticsEnabled = false,
 }) {
   return (
     <section
@@ -76,7 +77,9 @@ export function DashboardFilters({
             ))}
         </select>
         <span id="task-filter-help" className="mt-1 block text-xs font-normal muted">
-          Não altera os indicadores gerais; a consolidação real por Task aguarda a API.
+          {analyticsEnabled
+            ? 'Não altera os indicadores gerais; filtra o resumo por Task solicitado à API.'
+            : 'Não altera os indicadores gerais; a consolidação real por Task aguarda a API.'}
         </span>
       </label>
       <div className="flex flex-wrap items-end gap-2 sm:col-span-2">

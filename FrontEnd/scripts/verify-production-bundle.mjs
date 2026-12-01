@@ -7,7 +7,6 @@ const blockedText = [
   'mockServiceWorker.js',
   'msw/browser',
   'setupWorker',
-  '/dashboard/attendance',
   '/dashboard/task-hours',
   '/agents/status',
   'chamada real bloqueada',
@@ -49,7 +48,7 @@ export async function verifyProductionBundle(root = path.resolve('dist')) {
   if (findings.length) {
     throw new Error(`Mocks de desenvolvimento encontrados em dist/:\n${findings.join('\n')}`);
   }
-  console.log('dist/ inspecionado: handlers, worker e rotas de mocks não foram incluídos.');
+  console.log('dist/ inspecionado: handlers, worker e rotas exclusivas de mocks não foram incluídos.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

@@ -6,14 +6,14 @@ test('detecta arquivos e referências de mocks dentro do bundle', () => {
   const findings = findDevMockArtifacts(
     ['assets/client.js', 'mockServiceWorker.js'],
     [
-      { file: 'assets/client.js', text: 'fetch("/dashboard/attendance")' },
+      { file: 'assets/client.js', text: 'fetch("/dashboard/task-hours")' },
       { file: 'assets/worker.js', text: 'setupWorker()' },
     ],
   );
   assert.equal(findings.length, 3);
 });
 
-test('aceita bundle sem worker, handlers ou rotas propostas', () => {
+test('aceita bundle sem worker, handlers ou rotas exclusivas de mocks', () => {
   assert.deepEqual(
     findDevMockArtifacts(
       ['index.html', 'assets/index.js'],
@@ -22,6 +22,13 @@ test('aceita bundle sem worker, handlers ou rotas propostas', () => {
         { file: 'assets/index.js', text: 'React.createElement("main")' },
       ],
     ),
+    [],
+  );
+});
+
+test('permite referências aos contratos reais candidatos sem autorizar mocks', () => {
+  assert.deepEqual(
+    findDevMockArtifacts([], [{ file: 'assets/api.js', text: '/dashboard/attendance /dashboard/tasks-summary' }]),
     [],
   );
 });

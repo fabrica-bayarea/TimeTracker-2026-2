@@ -1,6 +1,9 @@
 import { isIsoDate } from '../lib/date';
+import { analyticsPath } from './analyticsCandidate';
 import { notifyAuthenticationRequired, readManagerAccessToken } from '../auth/sessionStorage';
 import {
+  validAttendance,
+  validTaskSummary,
   validManager,
   validManagerProfile,
   validManagerToken,
@@ -203,11 +206,16 @@ async function request(
       headers,
     });
     controller.signal.throwIfAborted();
-    if (response.status === 401 && authenticated) notifyAuthenticationRequired();
+    if (response.status === 401 && authenticated && readManagerAccessToken() === accessToken) {
+      notifyAuthenticationRequired();
+    }
     if (!response.ok) throw await httpError(response, !omitErrorDetails);
     try {
       const value = await read(response);
       controller.signal.throwIfAborted();
+      if (authenticated && readManagerAccessToken() !== accessToken) {
+        throw new ApiError('Requisição de sessão anterior descartada', { type: 'canceled' });
+      }
       return value;
     } catch (cause) {
       if (
@@ -332,6 +340,33 @@ export const api = {
       request(summaryPath(date, username), { signal, authenticated: true }),
       validSummary,
     ),
+  // Contratos candidatos: ativar no Dashboard somente após homologação do Backend.
+  attendance: async (date, username = '', signal) => {
+    const data = await requestValidated(
+      analyticsPath('attendance', date, username),
+      validAttendance,
+      { signal, authenticated: true },
+    );
+    if (data.date !== date || (username && data.users.some((user) => user.username !== username))) {
+      throw new ApiError('Resposta de jornada incompatível com os filtros', {
+        type: 'invalid-response',
+      });
+    }
+    return data;
+  },
+  taskSummary: async (date, username = '', taskId = '', signal) => {
+    const data = await requestValidated(
+      analyticsPath('tasks-summary', date, username, taskId),
+      validTaskSummary,
+      { signal, authenticated: true },
+    );
+    if (data.date !== date || (taskId && data.tasks.some((task) => task.task_id !== taskId))) {
+      throw new ApiError('Resposta de resumo incompatível com os filtros', {
+        type: 'invalid-response',
+      });
+    }
+    return data;
+  },
   settings: (signal) =>
     validateResponse(request('/config/', { signal, authenticated: true }), validSettings),
   saveSettings: (payload, signal) =>

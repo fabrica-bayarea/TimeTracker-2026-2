@@ -17,6 +17,13 @@ describe('fmtDuration', () => {
     expect(fmtDuration(90000)).toBe('25h 00min');
   });
 
+  it.each([null, '', '   ', false, true, []])(
+    'rejects absent or non-numeric duration: %j',
+    (value) => {
+      expect(fmtDuration(value)).toBe('—');
+    },
+  );
+
   it('returns an em dash for negative, fractional, unsafe or non-finite values', () => {
     expect(fmtDuration(-1)).toBe('—');
     expect(fmtDuration('invalid')).toBe('—');

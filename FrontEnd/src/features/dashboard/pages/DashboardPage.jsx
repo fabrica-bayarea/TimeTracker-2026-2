@@ -33,6 +33,9 @@ export function DashboardPage({
   const [username, setUsername] = useState('');
   const [selectedProcess, setSelectedProcess] = useState('');
   const [taskId, setTaskId] = useState('');
+  const scopeKey = manager?.id || '';
+  const analyticsEnabled = Boolean(scopeKey && import.meta.env.VITE_ENABLE_TASK_ANALYTICS === '1');
+  const attendanceEnabled = Boolean(scopeKey && import.meta.env.VITE_ENABLE_ATTENDANCE === '1');
   const { data, loading, refreshing, error, updatedAt, refresh } = useDashboardData(
     date,
     username,
@@ -40,8 +43,9 @@ export function DashboardPage({
     Boolean(manager?.id),
   );
   const taskAnalytics = useTaskAnalytics(devApi, date, username, taskId, {
-    scopeKey: manager?.id || '',
+    scopeKey,
     enabled: Boolean(manager?.id || devApi),
+    analyticsEnabled,
   });
   const associationCode = useAssociationCode(manager, associationClient);
   useEffect(() => {
@@ -103,6 +107,7 @@ export function DashboardPage({
         users={users}
         usersAvailable={availability.users}
         tasks={taskAnalytics.tasks}
+        analyticsEnabled={analyticsEnabled}
         tasksAvailable={taskAnalytics.tasksAvailable}
         tasksLoading={taskAnalytics.tasksLoading}
         tasksError={taskAnalytics.tasksError}
@@ -125,7 +130,13 @@ export function DashboardPage({
         username={username}
       />
       <section className="mt-5 grid gap-5 xl:grid-cols-2">
-        <AttendanceSummary devApi={devApi} date={date} username={username} />
+        <AttendanceSummary
+          devApi={devApi}
+          date={date}
+          username={username}
+          scopeKey={scopeKey}
+          analyticsEnabled={attendanceEnabled}
+        />
         <LastActivityTable
           people={filteredActivity}
           totalPeople={filteredTeam.length}

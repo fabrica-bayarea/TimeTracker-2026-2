@@ -1,5 +1,6 @@
 import { EmptyState, ErrorNotice, LoadingSkeleton } from '../../../shared/components/AsyncFeedback';
 import { IntegrationNotice } from '../../../shared/components/IntegrationNotice';
+import { api } from '../../../shared/api/api';
 import { useAttendanceData } from '../hooks/useAttendanceData';
 import { formatAttendanceTime, isCurrentDateInTimezone } from '../lib/attendance';
 
@@ -18,11 +19,15 @@ function UnavailableAttendance() {
   );
 }
 
-function MockAttendance({ devApi, date, username }) {
-  const { data, loading, error, refresh } = useAttendanceData(devApi, date, username);
+function AttendanceContent({ source, demo, date, username, scopeKey }) {
+  const { data, loading, error, refresh } = useAttendanceData(source, date, username, scopeKey);
 
   return (
-    <section className="card" aria-labelledby="attendance-title" data-mock-only="true">
+    <section
+      className="card"
+      aria-labelledby="attendance-title"
+      data-mock-only={demo ? 'true' : undefined}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="attendance-title" className="text-lg font-bold">
           Entrada e último registro
@@ -100,10 +105,23 @@ function MockAttendance({ devApi, date, username }) {
   );
 }
 
-export function AttendanceSummary({ devApi = null, date, username }) {
-  return import.meta.env.DEV && devApi ? (
-    <MockAttendance devApi={devApi} date={date} username={username} />
-  ) : (
-    <UnavailableAttendance />
+export function AttendanceSummary({
+  devApi = null,
+  date,
+  username,
+  scopeKey = '',
+  analyticsEnabled = false,
+}) {
+  const demo = Boolean(import.meta.env.DEV && devApi);
+  if (!demo && !analyticsEnabled) return <UnavailableAttendance />;
+  return (
+    <AttendanceContent
+      key={JSON.stringify([demo, scopeKey])}
+      source={demo ? devApi : api}
+      demo={demo}
+      date={date}
+      username={username}
+      scopeKey={scopeKey}
+    />
   );
 }
