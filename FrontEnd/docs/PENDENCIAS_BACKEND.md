@@ -1,6 +1,6 @@
 # Pendências do Backend que impactam o Frontend
 
-Fonte canônica do trabalho ainda necessário no Backend e das decisões externas indispensáveis à sua implementação. Revisada em **30/11/2026**, com o PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) integrado no HEAD **db4f383**. Backend, Agent e requisitos foram consultados somente para leitura; não foi executada API real nem teste do Backend nesta revisão.
+Fonte canônica do trabalho ainda necessário no Backend e das decisões externas indispensáveis à sua implementação. Revisada em **01/12/2026**, com o PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) integrado no `upstream/main` em **db4f383**; o checkout Frontend está em `9995759`, quatro commits à frente. Backend, Agent e requisitos foram consultados somente para leitura; não foi executada API real nem teste do Backend nesta revisão.
 
 “Pendente” descreve código/requisito ausente; “Parcialmente implementado” indica lacunas verificáveis; “Implementado, não homologado” indica código presente sem validação integrada; “Bloqueado” depende de decisão ou trabalho externo. A lista contém somente itens acionáveis. BE-01 e BE-02 da documentação anterior foram implementados no código local pelo PR #148 e saíram da lista ativa; o histórico está em [Alterações](ALTERACOES.md).
 

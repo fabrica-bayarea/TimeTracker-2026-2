@@ -28,7 +28,10 @@ test('aceita bundle sem worker, handlers ou rotas exclusivas de mocks', () => {
 
 test('permite referências aos contratos reais candidatos sem autorizar mocks', () => {
   assert.deepEqual(
-    findDevMockArtifacts([], [{ file: 'assets/api.js', text: '/dashboard/attendance /dashboard/tasks-summary' }]),
+    findDevMockArtifacts(
+      [],
+      [{ file: 'assets/api.js', text: '/dashboard/attendance /dashboard/tasks-summary' }],
+    ),
     [],
   );
 });

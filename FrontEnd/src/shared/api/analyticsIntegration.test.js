@@ -47,7 +47,11 @@ describe('analytics autenticado', () => {
       expect(parsed.searchParams.get('username')).toBe('ana');
       expect(options.headers.get('Authorization')).toBe(`Bearer ${token}`);
     }
-    expect(new URL(fetchMock.mock.calls[1][0], 'https://frontend.example.test').searchParams.get('task_id')).toBe(taskId);
+    expect(
+      new URL(fetchMock.mock.calls[1][0], 'https://frontend.example.test').searchParams.get(
+        'task_id',
+      ),
+    ).toBe(taskId);
   });
 
   it('não faz requisição com data ou Task inválida', async () => {
@@ -59,19 +63,38 @@ describe('analytics autenticado', () => {
   });
 
   it('rejeita resposta de outra data, colaborador ou Task', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => mockResponse(attendance)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => mockResponse(attendance)),
+    );
     await expect(api.attendance(date, 'bruno')).rejects.toMatchObject({ type: 'invalid-response' });
     await expect(api.attendance('2026-11-29')).rejects.toMatchObject({ type: 'invalid-response' });
-    vi.stubGlobal('fetch', vi.fn(async () => mockResponse(summary)));
-    await expect(api.taskSummary(date, '', '123e4567-e89b-42d3-a456-426614174000')).rejects.toMatchObject({ type: 'invalid-response' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => mockResponse(summary)),
+    );
+    await expect(
+      api.taskSummary(date, '', '123e4567-e89b-42d3-a456-426614174000'),
+    ).rejects.toMatchObject({ type: 'invalid-response' });
   });
 
   it('rejeita durações inválidas e distingue rota ausente de lista vazia', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => mockResponse({ ...summary, tasks: [{ ...summary.tasks[0], total_seconds: null }] })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        mockResponse({ ...summary, tasks: [{ ...summary.tasks[0], total_seconds: null }] }),
+      ),
+    );
     await expect(api.taskSummary(date)).rejects.toMatchObject({ type: 'invalid-response' });
-    vi.stubGlobal('fetch', vi.fn(async () => mockResponse({}, 404)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => mockResponse({}, 404)),
+    );
     await expect(api.taskSummary(date)).rejects.toMatchObject({ status: 404 });
-    vi.stubGlobal('fetch', vi.fn(async () => mockResponse({ ...summary, tasks: [] })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => mockResponse({ ...summary, tasks: [] })),
+    );
     await expect(api.taskSummary(date)).resolves.toEqual({ ...summary, tasks: [] });
   });
 
@@ -86,7 +109,15 @@ describe('analytics autenticado', () => {
 
   it('não encerra a sessão nova quando uma consulta antiga retorna 401', async () => {
     let respond;
-    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => { respond = resolve; })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve) => {
+            respond = resolve;
+          }),
+      ),
+    );
     const handler = vi.fn();
     window.addEventListener(AUTH_REQUIRED_EVENT, handler);
     try {
@@ -102,7 +133,10 @@ describe('analytics autenticado', () => {
   });
 
   it('mantém a notificação de 401 quando o token pertence à sessão atual', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => mockResponse({}, 401)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => mockResponse({}, 401)),
+    );
     const handler = vi.fn();
     window.addEventListener(AUTH_REQUIRED_EVENT, handler);
     try {

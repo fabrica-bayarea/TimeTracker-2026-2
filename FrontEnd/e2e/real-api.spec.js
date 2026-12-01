@@ -33,16 +33,24 @@ async function verifyBearer(response) {
 }
 
 async function navigate(page, name) {
-  await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name }).click();
+  await page
+    .getByRole('navigation', { name: 'Menu principal' })
+    .getByRole('link', { name })
+    .click();
 }
 
 // Requisições pelo navegador, preservando a aplicação das regras CORS.
 async function browserGet(page, path) {
-  return page.evaluate(async ({ base, path }) => {
-    const token = sessionStorage.getItem('timetracker.manager.access-token');
-    const response = await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-    return { status: response.status, data: response.ok ? await response.json() : null };
-  }, { base: config.base, path });
+  return page.evaluate(
+    async ({ base, path }) => {
+      const token = sessionStorage.getItem('timetracker.manager.access-token');
+      const response = await fetch(`${base}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return { status: response.status, data: response.ok ? await response.json() : null };
+    },
+    { base: config.base, path },
+  );
 }
 
 test('consulta a API real pelo navegador, confirma Bearer e valida logout', async ({ page }) => {
@@ -64,7 +72,9 @@ test('consulta a API real pelo navegador, confirma Bearer e valida logout', asyn
   expect(errors).toEqual([]);
   await page.getByRole('button', { name: 'Sair', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem('timetracker.manager.access-token') === null)).toBe(true);
+  expect(
+    await page.evaluate(() => sessionStorage.getItem('timetracker.manager.access-token') === null),
+  ).toBe(true);
   await page.goto('/#/painel');
   await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible();
 });
@@ -107,13 +117,18 @@ test('carrega o catálogo real de Tasks e confere o que a interface apresenta', 
   expect(Array.isArray(tasks)).toBe(true);
   await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
   for (const task of tasks) {
-    await expect(page.getByRole('button', { name: `Editar Task: ${task.title}`, exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: `Editar Task: ${task.title}`, exact: true }),
+    ).toBeVisible();
   }
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('CRUD real com dados descartáveis e limpeza da Task criada', async ({ page }) => {
-  test.skip(process.env.REAL_API_ALLOW_WRITES !== '1', 'Exige autorização explícita para gravar no ambiente descartável.');
+  test.skip(
+    process.env.REAL_API_ALLOW_WRITES !== '1',
+    'Exige autorização explícita para gravar no ambiente descartável.',
+  );
   await signIn(page);
   const title = `E2E-${crypto.randomUUID()}`;
   let createdId = null;
@@ -133,7 +148,9 @@ test('CRUD real com dados descartáveis e limpeza da Task criada', async ({ page
     const task = await response.json();
     createdId = task.id;
     expect(task.collaborators.some((person) => person.id === collaboratorId)).toBe(true);
-    await expect(page.getByRole('button', { name: `Editar Task: ${title}`, exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: `Editar Task: ${title}`, exact: true }),
+    ).toBeVisible();
     await page.getByRole('button', { name: `Editar Task: ${title}`, exact: true }).click();
     const edited = `${title}-editada`;
     await page.getByLabel('Título', { exact: true }).fill(edited);
@@ -142,28 +159,39 @@ test('CRUD real com dados descartáveis e limpeza da Task criada', async ({ page
     const updated = await update;
     expect(updated.status()).toBe(200);
     currentTitle = edited;
-    await expect(page.getByRole('button', { name: `Editar Task: ${edited}`, exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: `Editar Task: ${edited}`, exact: true }),
+    ).toBeVisible();
     const detail = await browserGet(page, `/tasks/${task.id}`);
     expect(detail.status).toBe(200);
     expect(detail.data.title).toBe(edited);
   } finally {
     if (createdId) {
-      const deleteButton = page.getByRole('button', { name: `Excluir Task: ${currentTitle}`, exact: true });
+      const deleteButton = page.getByRole('button', {
+        name: `Excluir Task: ${currentTitle}`,
+        exact: true,
+      });
       if (await deleteButton.isVisible()) {
         page.once('dialog', (dialog) => dialog.accept());
         const deletion = apiResponse(page, `/tasks/${createdId}`, 'DELETE');
         await deleteButton.click();
         expect((await deletion).status()).toBe(204);
-        await expect(page.getByRole('button', { name: `Editar Task: ${currentTitle}`, exact: true })).toHaveCount(0);
+        await expect(
+          page.getByRole('button', { name: `Editar Task: ${currentTitle}`, exact: true }),
+        ).toHaveCount(0);
       } else {
         // Cleanup fallback: remove somente o identificador criado nesta execução.
-        const status = await page.evaluate(async ({ base, id }) => {
-          const token = sessionStorage.getItem('timetracker.manager.access-token');
-          const response = await fetch(`${base}/tasks/${id}`, {
-            method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
-          });
-          return response.status;
-        }, { base: config.base, id: createdId });
+        const status = await page.evaluate(
+          async ({ base, id }) => {
+            const token = sessionStorage.getItem('timetracker.manager.access-token');
+            const response = await fetch(`${base}/tasks/${id}`, {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            return response.status;
+          },
+          { base: config.base, id: createdId },
+        );
         expect([204, 404]).toContain(status);
       }
     }
@@ -199,10 +227,18 @@ test('dois gestores não acessam Tasks um do outro', async ({ page, browser }) =
 
 test('compara horas por Task retornadas pela API com a exibição real', async ({ page }) => {
   const date = process.env.REAL_API_ANALYTICS_DATE;
-  test.skip(process.env.VITE_ENABLE_TASK_ANALYTICS !== '1' || !date, 'Exige endpoint confirmado e data com registros de teste.');
+  test.skip(
+    process.env.VITE_ENABLE_TASK_ANALYTICS !== '1' || !date,
+    'Exige endpoint confirmado e data com registros de teste.',
+  );
   await signIn(page);
-  const initial = apiResponse(page, '/dashboard/tasks-summary', 'GET', (url) => url.searchParams.get('date') === date && !url.searchParams.has('task_id'));
-  if (await page.getByLabel('Data do resumo').inputValue() === date) await page.reload();
+  const initial = apiResponse(
+    page,
+    '/dashboard/tasks-summary',
+    'GET',
+    (url) => url.searchParams.get('date') === date && !url.searchParams.has('task_id'),
+  );
+  if ((await page.getByLabel('Data do resumo').inputValue()) === date) await page.reload();
   else await page.getByLabel('Data do resumo').fill(date);
   const response = await initial;
   await verifyBearer(response);
@@ -210,14 +246,24 @@ test('compara horas por Task retornadas pela API com a exibição real', async (
   expect(data).toMatchObject({ date, timezone: 'America/Sao_Paulo', tasks: expect.any(Array) });
   const entry = data.tasks.find((item) => item.task_id && item.total_seconds > 0);
   expect(Boolean(entry)).toBe(true);
-  const filtered = apiResponse(page, '/dashboard/tasks-summary', 'GET', (url) => url.searchParams.get('task_id') === entry.task_id && url.searchParams.get('date') === date);
+  const filtered = apiResponse(
+    page,
+    '/dashboard/tasks-summary',
+    'GET',
+    (url) =>
+      url.searchParams.get('task_id') === entry.task_id && url.searchParams.get('date') === date,
+  );
   const filter = page.getByLabel(/Task \(resumo por Task\)/);
   await expect(filter).toBeEnabled();
   await filter.selectOption(entry.task_id);
   const filteredResponse = await filtered;
   await verifyBearer(filteredResponse);
   const filteredData = await filteredResponse.json();
-  expect(filteredData).toMatchObject({ date, timezone: 'America/Sao_Paulo', tasks: expect.any(Array) });
+  expect(filteredData).toMatchObject({
+    date,
+    timezone: 'America/Sao_Paulo',
+    tasks: expect.any(Array),
+  });
   expect(filteredData.tasks.length).toBe(1);
   expect(filteredData.tasks[0].task_id).toBe(entry.task_id);
   expect(filteredData.tasks[0].total_seconds).toBe(entry.total_seconds);
@@ -229,11 +275,19 @@ test('compara horas por Task retornadas pela API com a exibição real', async (
 
 test('compara primeiro e último registro real com a exibição em Brasília', async ({ page }) => {
   const date = process.env.REAL_API_ANALYTICS_DATE;
-  test.skip(process.env.VITE_ENABLE_ATTENDANCE !== '1' || !date, 'Exige endpoint confirmado e data com registros de teste.');
+  test.skip(
+    process.env.VITE_ENABLE_ATTENDANCE !== '1' || !date,
+    'Exige endpoint confirmado e data com registros de teste.',
+  );
   await signIn(page);
-  const pending = apiResponse(page, '/dashboard/attendance', 'GET', (url) => url.searchParams.get('date') === date);
+  const pending = apiResponse(
+    page,
+    '/dashboard/attendance',
+    'GET',
+    (url) => url.searchParams.get('date') === date,
+  );
   // A consulta inicial é disparada pelo filtro; se já for a data atual, recarregar a página.
-  if (await page.getByLabel('Data do resumo').inputValue() === date) await page.reload();
+  if ((await page.getByLabel('Data do resumo').inputValue()) === date) await page.reload();
   else await page.getByLabel('Data do resumo').fill(date);
   const response = await pending;
   await verifyBearer(response);
@@ -242,7 +296,9 @@ test('compara primeiro e último registro real com a exibição em Brasília', a
   expect(data.users.some((user) => user.first_activity_at && user.last_activity_at)).toBe(true);
   const section = page.getByRole('region', { name: 'Entrada e último registro' });
   for (const user of data.users) {
-    const row = section.getByRole('row').filter({ has: section.getByRole('rowheader', { name: user.username, exact: true }) });
+    const row = section
+      .getByRole('row')
+      .filter({ has: section.getByRole('rowheader', { name: user.username, exact: true }) });
     await expect(row).toContainText(formatAttendanceTime(user.first_activity_at, data.timezone));
     await expect(row).toContainText(formatAttendanceTime(user.last_activity_at, data.timezone));
   }

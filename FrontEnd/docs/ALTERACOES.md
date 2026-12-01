@@ -1,8 +1,27 @@
 # Alterações do frontend
 
+## 01/12/2026
+
+### Finalização, regressão e homologação local do Frontend
+
+**Base inicial:** branch `main`, commit `99957592f03f816bc0bc0abe0974bb3023de2dfa`, working tree limpo. `upstream/main` consultado por `git ls-remote` aponta para `db4f38331acba911247d7c25bc02898c52f3ce25` (PR #163); o fork está quatro commits à frente e zero atrás. Pacote Frontend `1.1.0`. Backend e Agent foram somente leitura.
+
+- Corrigido o refresh manual do Dashboard para também recarregar a jornada; adicionada regressão de componente.
+- O runner real passou a aceitar exclusivamente `e2e/real-api.spec.js` com opções seguras. Testes negativos rejeitam arquivos de suíte extra, `--config`, `--test-dir`, caminhos de saída e atualização de snapshots. Os testes independentes de configuração e smoke analítico entraram em `npm run check`.
+- Ampliadas expectativas de duração, fusos e rollover. Adicionados testes para troca de gestor durante leitura do JSON e renderização segura de títulos e nomes externos.
+- Prettier corrigiu os dez arquivos apontados pela baseline. `npm audit` encontrou seis vulnerabilidades em dependências de desenvolvimento; Vite foi atualizado para 6.4.6, Vitest e coverage-v8 para 4.1.12, e as correções transitivas foram aplicadas sem `--force`. Auditoria final: zero vulnerabilidades.
+- `npm run check:full` passou: 416 testes em 70 arquivos; cobertura 94,04% statements, 91,13% branches, 95,23% functions e 96,46% lines; build, cinco testes de bundle, sete testes de configuração, 15 smoke tests e Playwright com 35 aprovações, zero falhas e sete skips da API real.
+- Os quatro builds de flags analíticas passaram, sem consultas externas; o padrão `0/0` foi restaurado. Bundle principal: 175,39 kB (56,14 kB gzip). O preview encerrou sem deixar listener na porta 5173.
+- Não havia URL, credenciais descartáveis ou declaração de autorização. `npm run test:e2e:real` foi recusado na checagem de precondições, sem build ou rede. Nenhuma integração real, CORS, TLS, persistência ou isolamento do Backend foi homologado.
+- Reconfirmado no GitHub: #157 no backlog, #141 aberta e PR #163 integrado. O Backend no checkout persiste intervalos pelo sync, mas ainda não publica `/dashboard/attendance`, `/dashboard/tasks-summary` ou `/tasks/my-tasks`; o Agent ainda envia por `/activities/`.
+
+**Escopo:** todas as mudanças desta revisão pertencem a `FrontEnd/`. Nenhum commit, push, merge, publicação ou operação de API real foi executado. Evidências atuais em [Testes](TESTES.md) e dependências remanescentes em [Pendências Frontend](PENDENCIAS_FRONTEND.md).
+
 ## 30/11/2026
 
 ### Auditoria do PR #163 e issues #157/#141
+
+**Registro histórico:** os estados e resultados abaixo descrevem a inspeção anterior à finalização desta mesma data.
 
 - Consultados PR #163, issues #157 e #141 e os diretórios Backend e Agent somente para leitura. O PR #163 persiste `task_id`, `scope`, `started_at`, `ended_at`, calcula `duration_seconds` e grava `captured_at` no sync; os endpoints de leitura continuam sem expor eventos por Task. O Agent ainda envia pela rota legada e não inclui os novos campos.
 - Confirmado que `/dashboard/tasks-summary` e `/dashboard/attendance` não estão declarados no Backend. A integração de analytics foi classificada como bloqueada por dependência; o Frontend não passa a chamar essas rotas em produção. Produtividade e timeline também ficam indisponíveis até existir contrato e regra de negócio.
@@ -15,6 +34,8 @@
 **Testes desta revisão:** `npm run check` passou (lint, Prettier, typecheck, 372 testes Vitest, cobertura 93,99% statements, 90,9% branches, 95,17% functions e 96,39% lines, build e 4 verificações de bundle). `npm run test:e2e` passou com 34 cenários aprovados e 2 testes de API real ignorados por ausência de `RUN_REAL_API`/credenciais. Nenhuma API real foi chamada.
 
 ### Correção de URL da API e homologação local do Frontend
+
+**Registro histórico:** resultados e quantidades desta etapa são válidos para aquela execução, não para a regressão final abaixo.
 
 - A inspeção inicial encontrou branch `main` limpa em `da8a590`, alinhada ao `origin/main`. A consulta ao GitHub confirmou que o fork está um commit à frente e zero atrás do oficial (`db4f383`), sem PR aberto; o PR #163 está integrado. A issue #157 permanece aberta e a #141 foi reaberta. As novas issues #158–#162 são filhas do trabalho de interface/configuração do Agent.
 - A inspeção das rotas do Backend confirmou que `/dashboard/attendance` e `/dashboard/tasks-summary` seguem ausentes. A rota `POST /activities/sync` do PR #163 persiste intervalos e TaskId, mas não publica agregação analítica; o Agent neste checkout ainda usa a rota legada. FE-02 continua bloqueada por contrato e FE-01 por ambiente real.

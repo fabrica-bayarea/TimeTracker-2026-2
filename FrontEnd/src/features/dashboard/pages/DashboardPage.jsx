@@ -33,6 +33,7 @@ export function DashboardPage({
   const [username, setUsername] = useState('');
   const [selectedProcess, setSelectedProcess] = useState('');
   const [taskId, setTaskId] = useState('');
+  const [attendanceRefreshVersion, setAttendanceRefreshVersion] = useState(0);
   const scopeKey = manager?.id || '';
   const analyticsEnabled = Boolean(scopeKey && import.meta.env.VITE_ENABLE_TASK_ANALYTICS === '1');
   const attendanceEnabled = Boolean(scopeKey && import.meta.env.VITE_ENABLE_ATTENDANCE === '1');
@@ -80,6 +81,7 @@ export function DashboardPage({
               onClick={() => {
                 refresh();
                 taskAnalytics.retry();
+                setAttendanceRefreshVersion((version) => version + 1);
               }}
               disabled={loading || refreshing}
             >
@@ -136,6 +138,7 @@ export function DashboardPage({
           username={username}
           scopeKey={scopeKey}
           analyticsEnabled={attendanceEnabled}
+          refreshVersion={attendanceRefreshVersion}
         />
         <LastActivityTable
           people={filteredActivity}

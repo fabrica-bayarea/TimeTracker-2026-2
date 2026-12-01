@@ -1,6 +1,6 @@
 # Funcionalidades do Frontend
 
-Inventário do comportamento observável em **30/11/2026**, sobre a branch `main`, commit base **da8a590**. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada.
+Inventário do comportamento observável em **01/12/2026**, sobre a branch `main`, commit base **9995759**. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada.
 
 ## Login e sessão
 
@@ -14,7 +14,7 @@ O código pode ser exibido e copiado pelo gestor. A associação ponta a ponta a
 
 **Estado:** dados diários e realtime disponíveis; analytics por Task indisponível em produção.
 
-O Painel consulta resumo diário, equipe, estado de atividade e código do gestor. Filtros de data e colaborador afetam as fontes compatíveis. Aplicativo filtra a lista realtime no cliente. O catálogo de Tasks pode ser consultado pela API autenticada, mas a produção não tem endpoint de agregação por Task. A seção “Entrada e último registro” também fica indisponível em produção; a resposta simulada de jornada só é usada em desenvolvimento.
+O Painel consulta resumo diário, equipe, estado de atividade e código do gestor. O botão Atualizar também renova a jornada quando sua integração está habilitada. Filtros de data e colaborador afetam as fontes compatíveis. Aplicativo filtra a lista realtime no cliente. O catálogo de Tasks pode ser consultado pela API autenticada, mas a produção não tem endpoint de agregação por Task. A seção “Entrada e último registro” também fica indisponível em produção; a resposta simulada de jornada só é usada em desenvolvimento.
 
 Cards de resumo, produtividade e timeline por Task distinguem carregamento, falha, vazio e valores válidos. Em produção permanecem indisponíveis até existir contrato real; MSW pode mostrar apenas demonstração. O Frontend não converte atividade por categoria em produtividade por Task nem estima duração a partir de snapshots realtime. As dependências estão em [BE-12](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-agregação-real-por-task), [BE-14](PENDENCIAS_BACKEND.md#be-14--fornecer-resumo-diário-de-primeiro-e-último-registro) e [FE-02](PENDENCIAS_FRONTEND.md#fe-02--conectar-jornada-e-analytics-reais-do-dashboard).
 

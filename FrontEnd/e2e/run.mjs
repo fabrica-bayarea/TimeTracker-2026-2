@@ -1,19 +1,27 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { realApiConfig } from './real-api-config.mjs';
+import {
+  isRealApiSpecArgument,
+  realApiConfig,
+  validateRealApiTestArgs,
+} from './real-api-config.mjs';
 
 const vite = 'node_modules/vite/bin/vite.js';
 try {
   const real = realApiConfig();
   if (real) {
-    if (!process.argv.slice(2).includes('e2e/real-api.spec.js')) {
+    validateRealApiTestArgs(process.argv.slice(2));
+    if (!process.argv.slice(2).some(isRealApiSpecArgument)) {
       throw new Error('Use npm run test:e2e:real para homologação autorizada.');
     }
     process.env.VITE_API_URL = real.base;
-    process.env.VITE_ENABLE_TASK_ANALYTICS = process.env.VITE_ENABLE_TASK_ANALYTICS === '1' ? '1' : '0';
+    process.env.VITE_ENABLE_TASK_ANALYTICS =
+      process.env.VITE_ENABLE_TASK_ANALYTICS === '1' ? '1' : '0';
     process.env.VITE_ENABLE_ATTENDANCE = process.env.VITE_ENABLE_ATTENDANCE === '1' ? '1' : '0';
   } else {
-    if (process.argv.slice(2).includes('e2e/real-api.spec.js')) {
-      throw new Error('A execução exclusiva de API real exige RUN_REAL_API=1 e ambiente autorizado.');
+    if (process.argv.slice(2).some(isRealApiSpecArgument)) {
+      throw new Error(
+        'A execução exclusiva de API real exige RUN_REAL_API=1 e ambiente autorizado.',
+      );
     }
     process.env.RUN_REAL_API = '0';
     process.env.VITE_API_URL = 'http://localhost:8000';

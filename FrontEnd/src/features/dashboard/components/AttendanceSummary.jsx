@@ -19,8 +19,14 @@ function UnavailableAttendance() {
   );
 }
 
-function AttendanceContent({ source, demo, date, username, scopeKey }) {
-  const { data, loading, error, refresh } = useAttendanceData(source, date, username, scopeKey);
+function AttendanceContent({ source, demo, date, username, scopeKey, refreshVersion }) {
+  const { data, loading, error, refresh } = useAttendanceData(
+    source,
+    date,
+    username,
+    scopeKey,
+    refreshVersion,
+  );
 
   return (
     <section
@@ -111,6 +117,7 @@ export function AttendanceSummary({
   username,
   scopeKey = '',
   analyticsEnabled = false,
+  refreshVersion = 0,
 }) {
   const demo = Boolean(import.meta.env.DEV && devApi);
   if (!demo && !analyticsEnabled) return <UnavailableAttendance />;
@@ -122,6 +129,7 @@ export function AttendanceSummary({
       date={date}
       username={username}
       scopeKey={scopeKey}
+      refreshVersion={refreshVersion}
     />
   );
 }

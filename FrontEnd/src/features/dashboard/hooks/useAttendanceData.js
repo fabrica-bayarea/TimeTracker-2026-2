@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { validAttendance } from '../../../shared/api/validators';
 
-export function useAttendanceData(source, date, username, scopeKey = '') {
-  const query = JSON.stringify([scopeKey, date, username]);
+export function useAttendanceData(source, date, username, scopeKey = '', refreshVersion = 0) {
+  const query = JSON.stringify([scopeKey, date, username, refreshVersion]);
   const [state, setState] = useState({ query: null, loading: true, error: null, data: null });
   const active = useRef(null);
 

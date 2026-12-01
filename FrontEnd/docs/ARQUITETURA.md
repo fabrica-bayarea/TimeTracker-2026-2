@@ -1,6 +1,6 @@
 # Arquitetura do Frontend
 
-Este documento descreve a arquitetura observada em **30/11/2026**, sobre a branch `main`, commit base **da8a590**. As alterações deste ciclo estão registradas em [Alterações](ALTERACOES.md). Para a visão funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
+Este documento descreve a arquitetura observada em **01/12/2026**, sobre a branch `main`, commit base **9995759**. As alterações deste ciclo estão registradas em [Alterações](ALTERACOES.md). Para a visão funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
 
 ## Plataforma e entrada
 

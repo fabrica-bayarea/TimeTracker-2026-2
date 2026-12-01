@@ -1,6 +1,6 @@
 # Contratos da API usados pelo Frontend
 
-Este documento descreve rotas encontradas no Backend e chamadas do cliente web. Atualização incremental sobre o commit **d331e29**, com o PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) integrado no Backend no merge **db4f383**. Para os novos métodos candidatos, controles de ativação e resultados da revisão, consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) e [Demonstrações e propostas](#demonstrações-e-propostas).
+Este documento descreve rotas encontradas no Backend e chamadas do cliente web no checkout baseado em **99957592f03f816bc0bc0abe0974bb3023de2dfa**. O `upstream/main` consultado está em **db4f383**, merge do PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163); o checkout Frontend está quatro commits à frente. Para métodos candidatos, controles de ativação e resultados atuais, consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) e [Demonstrações e propostas](#demonstrações-e-propostas).
 
 ## Convenções
 
