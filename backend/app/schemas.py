@@ -307,11 +307,19 @@ class ActivityLogCreate(BaseModel):
             "nome informado no corpo."
         ),
     )
-    hostname: str = Field(..., description="Nome da máquina (RF05)")
+    hostname: str = Field(..., description="Nome da máquina")
     process_name: str
     window_title: str | None = None
     duration_seconds: int = Field(0, ge=0)
     is_idle: bool = False
+    task_id: uuid.UUID | None = Field(
+        None,
+        description=(
+            "Task ativa. Só é gravada se for do gestor do colaborador e "
+            "estiver atribuída a ele; caso contrário a leitura é gravada "
+            "sem task (`task_id` nulo na resposta)."
+        ),
+    )
     captured_at: datetime | None = None
 
 
@@ -324,6 +332,7 @@ class ActivityLogOut(BaseModel):
     window_title: str | None
     duration_seconds: int
     category_id: uuid.UUID | None
+    task_id: uuid.UUID | None
     is_idle: bool
     captured_at: datetime
 
@@ -481,6 +490,42 @@ class UserDailySummary(BaseModel):
 class DailySummaryResponse(BaseModel):
     date: str
     users: list[UserDailySummary]
+
+
+class TaskSummaryEntry(BaseModel):
+    """
+    Uma linha do resumo por task. O formato é o validado pelo Dashboard
+    (`validTaskSummary`), que rejeita campos extras
+    """
+
+    task_id: uuid.UUID | None = Field(
+        description="`null` agrupa a atividade sem task vinculada."
+    )
+    title: str
+    total_seconds: int = Field(description="Tempo registrado no dia.")
+    collaborators: list[TaskCollaboratorOut] = Field(
+        description="Colaboradores que registraram tempo nesta linha no dia "
+                    "(respeita o filtro `username`), em ordem alfabética."
+    )
+
+
+class TaskSummaryResponse(BaseModel):
+    date: str
+    timezone: str
+    tasks: list[TaskSummaryEntry]
+
+
+class UserAttendance(BaseModel):
+    username: str
+    first_activity_at: AwareDatetime | None
+    last_activity_at: AwareDatetime | None
+
+
+class AttendanceResponse(BaseModel):
+    date: str
+    timezone: str
+    as_of: AwareDatetime
+    users: list[UserAttendance]
 
 
 # Settings

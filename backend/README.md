@@ -50,7 +50,7 @@ app/
   routers/
     auth.py        # POST /auth/register, POST /auth/login, GET /auth/me (RF-02)
     activities.py  # POST /activities (RF01/RF02), POST /activities/sync (RF-13/RF-19) e GET /activities/realtime (RF09)
-    dashboard.py   # GET /dashboard/summary (RF10) e exportações CSV/PDF (RF11)
+    dashboard.py   # GET /dashboard/summary (RF10), /tasks-summary, /attendance e exportações CSV/PDF (RF11)
     categories.py  # categorias e regras de categorização (RF07/RF08)
     config.py      # GET/PUT /config (RF06 - config remota do agente)
     users.py       # listagem de colaboradores e POST /collaborators/associate (RF-04)
@@ -70,6 +70,8 @@ tests/             # testes automatizados (pytest)
 | POST | `/activities/sync` | Agente sincroniza um lote de atividades (autenticado e idempotente) | RF-13, RF-19 |
 | GET | `/activities/realtime` | Painel em tempo real | RF09 |
 | GET | `/dashboard/summary?date=` | Sumário diário por categoria | RF10 |
+| GET | `/dashboard/tasks-summary?date=` | Tempo registrado por task (filtros `username`, `task_id`) | RF-27 |
+| GET | `/dashboard/attendance?date=` | Primeiro e último registro do dia por colaborador | RF-27 |
 | GET | `/dashboard/export/csv` | Exporta relatório em CSV | RF11 |
 | GET | `/dashboard/export/pdf` | Exporta relatório em PDF | RF11 |
 | GET/POST | `/categories/` | Lista/cria categorias | RF07 |
@@ -159,6 +161,37 @@ Authorization: Bearer <token do Agente>
 - **Task:** `task_id` é opcional, mas se informado precisa ser de uma task do gestor do colaborador. Registros com task inexistente ou de outro gestor voltam em `rejected` (`task_not_found`) e não são gravados; o restante do lote é processado.
 - `duration_seconds` é calculado a partir de `started_at`/`ended_at`; `captured_at` recebe `ended_at`, então o painel em tempo real e o sumário diário já enxergam os registros sincronizados.
 - Bancos existentes recebem as colunas `task_id`, `scope`, `started_at`, `ended_at` e o índice único na inicialização (`schema_upgrades`). Linhas antigas ficam com `NULL` e não colidem no índice.
+
+### Dashboard: tasks e jornada diária
+
+Ambas exigem o token do gestor e só consideram colaboradores e tasks da equipe dele. O **dia** é o dia civil de `America/Sao_Paulo` (campo `timezone` da resposta), não o dia UTC. Um `username` ou `task_id` que não seja do gestor devolve lista vazia, não 404.
+
+```
+GET /dashboard/tasks-summary?date=2026-11-20[&username=ana][&task_id=<uuid>]
+→ {"date": "2026-11-20", "timezone": "America/Sao_Paulo",
+   "tasks": [{"task_id": "<uuid>", "title": "Revisar PRs", "total_seconds": 3720,
+              "collaborators": [{"id": "<uuid>", "username": "ana", "full_name": "Ana Souza"}]},
+             {"task_id": null, "title": "Sem Task / Atividades Gerais", "total_seconds": 90,
+              "collaborators": [{"id": "<uuid>", "username": "ana", "full_name": "Ana Souza"}]}]}
+
+GET /dashboard/attendance?date=2026-11-20[&username=ana]
+→ {"date": "2026-11-20", "timezone": "America/Sao_Paulo",
+   "as_of": "2026-11-20T17:05:11-03:00",
+   "users": [{"username": "ana",
+              "first_activity_at": "2026-11-20T08:30:00-03:00",
+              "last_activity_at":  "2026-11-20T18:45:00-03:00"},
+             {"username": "carla", "first_activity_at": null, "last_activity_at": null}]}
+```
+
+- O formato de cada item de `tasks-summary` é o que o Dashboard valida (`validTaskSummary`), que **rejeita campos extras**: só `task_id`, `title`, `total_seconds` e `collaborators`. Não acrescente campos sem alinhar com o Frontend.
+- `total_seconds` soma o tempo registrado; `collaborators` são quem registrou tempo naquela linha no dia (respeita o filtro `username`).
+- A atividade **sem task** vem em uma linha própria com `task_id: null` e título fixo `Sem Task / Atividades Gerais`; ela some quando se filtra por `task_id`. Atividade vinculada a task de outro gestor não aparece em nenhuma linha.
+- Sem ranking (RN-19): tasks em ordem alfabética, a linha geral por último e colaboradores em ordem alfabética.
+- `attendance` lista **toda** a equipe (ordem alfabética); quem não registrou nada no dia tem os dois horários nulos. Os horários são o menor e o maior `captured_at` do dia, no fuso do Dashboard.
+- `POST /activities/` aceita `task_id` e só o grava se a task for do gestor do colaborador **e** estiver atribuída a ele; caso contrário a leitura é gravada sem task (`task_id: null` na resposta) em vez de ser recusada. Já o lote de `/activities/sync` valida apenas o gestor dono da task (veja acima).
+- Excluir uma task (`DELETE /tasks/{id}`) **não** apaga atividades: elas ficam com `task_id` nulo.
+- `export/csv` prefixa com `'` textos que começam com `=`, `+`, `-`, `@`, tab ou CR (CSV Formula Injection). `export/pdf` traz o título "Resumo diario por colaborador e categoria".
+- O fuso usa o banco de dados IANA; o pacote `tzdata` está no `requirements.txt` para funcionar também em imagens sem `/usr/share/zoneinfo`.
 
 ### Protegendo rotas
 
