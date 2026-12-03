@@ -28,12 +28,10 @@ const summary = {
 };
 
 describe('TaskSummaryCard', () => {
-  it('não exibe valores nem gráficos enquanto o Backend não fornece task_id', () => {
+  it('não exibe valores nem gráficos enquanto o Backend não oferece consulta agregada por Task', () => {
     render(<TaskSummaryCard />);
     expect(screen.getByRole('heading', { name: 'Tempo por Task' })).toBeInTheDocument();
-    expect(
-      screen.getByText(/API não fornece uma consulta real de duração por Task/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/endpoints de leitura não expõem esse vínculo/)).toBeInTheDocument();
     expect(screen.queryByText('1h 00min')).not.toBeInTheDocument();
   });
 

@@ -11,8 +11,9 @@
     "test:watch": "vitest --configLoader runner",
     "test:coverage": "vitest run --coverage --configLoader runner",
     "typecheck": "tsc --project tsconfig.contracts.json --noEmit",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build && npm run test:bundle",
     "test:bundle": "node --test scripts/verify-production-bundle.test.mjs",
+    "test:independent": "node --test scripts/real-api-config.test.mjs && node --experimental-vm-modules --test scripts/analytics-smoke.test.mjs",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test:coverage && npm run build && npm run test:bundle && npm run test:independent",
     "check:full": "npm run check && npm run test:e2e",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -32,7 +33,7 @@
     "@testing-library/react": "16.3.0",
     "@testing-library/user-event": "14.6.1",
     "@vitejs/plugin-react": "4.7.0",
-    "@vitest/coverage-v8": "4.1.11",
+    "@vitest/coverage-v8": "4.1.12",
     "autoprefixer": "10.4.16",
     "eslint": "^9.39.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",
@@ -45,7 +46,7 @@
     "prettier": "^3.9.9",
     "tailwindcss": "3.4.17",
     "typescript": "^5.9.3",
-    "vite": "6.4.4",
-    "vitest": "4.1.11"
+    "vite": "6.4.6",
+    "vitest": "4.1.12"
   }
 }

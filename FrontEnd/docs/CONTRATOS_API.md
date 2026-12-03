@@ -1,12 +1,13 @@
 # Contratos da API usados pelo Frontend
 
-Este documento descreve rotas encontradas no Backend e chamadas do cliente web em produção no commit **c47346a**. O HEAD **c05d282** contém a revisão documental. Para contratos de desenvolvimento que ainda não existem no Backend, consulte a seção [Demonstrações e propostas](#demonstrações-e-propostas).
+Este documento descreve rotas encontradas no Backend e chamadas do cliente web no checkout baseado em **99957592f03f816bc0bc0abe0974bb3023de2dfa**. O `upstream/main` consultado está em **db4f383**, merge do PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163); o checkout Frontend está quatro commits à frente. Para métodos candidatos, controles de ativação e resultados atuais, consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) e [Demonstrações e propostas](#demonstrações-e-propostas).
 
 ## Convenções
 
 - “Backend implementado” significa que a rota está declarada no código atual do checkout.
 - “Consumido” indica que api.js chama essa rota em produção. Chamadas do cliente MSW não contam como integração de produção.
 - O cliente valida formatos relevantes em validators.js e envia Bearer nas operações marcadas como autenticadas.
+- `VITE_API_URL` vazio usa `http://localhost:8000` em desenvolvimento e same-origin no build de produção. Um valor configurado pode ser uma URL HTTP(S) absoluta sem credenciais, query ou fragmento, ou um caminho iniciado por `/`; configuração inválida gera erro local antes de enviar `fetch`. Barras finais são removidas. Em uma página HTTPS, uma base HTTP é bloqueada antes da requisição para evitar mixed content; API HTTP permanece disponível em desenvolvimento local HTTP.
 - As rotas privadas de gestores validam JWT/audiência e escopam usuários, atividades, resumo, exportações e Tasks pelo gestor. Isso foi implementado localmente pelo PR #148, mas não foi homologado contra ambiente real nesta auditoria.
 - /config/* é uma exceção: o cliente envia Bearer, mas os routers atuais do Backend não exigem token nem escopam a configuração.
 
@@ -44,6 +45,8 @@ GET /users/ retorna colaboradores filtrados pela identidade do gestor. O Fronten
 
 GET /activities/realtime não recebe filtros. RealtimeEntry contém username, hostname, process_name, window_title, category, is_idle, seconds_since_last_activity e status. A implementação emite online, ausente e offline; o comentário de schema não enumera offline. O valor representa atividade aproximada e não confirma conexão de máquina. Consulte [BE-10](PENDENCIAS_BACKEND.md#be-10--separar-inatividade-de-conexão-do-agent).
 
+O PR #163 adicionou `POST /activities/sync`, autenticado por token de Agent, para enviar lotes com `task_id?`, `scope`, `started_at` e `ended_at`. O Backend calcula `duration_seconds`, define `captured_at` como `ended_at` e persiste esses valores; a resposta confirma IDs e quantidades, sem devolver os eventos. Essa persistência não os torna disponíveis para leitura pelo Dashboard: `GET /activities/realtime` não os expõe e `/dashboard/summary` só agrega por categoria. O Agent neste checkout continua usando `POST /activities/` e não envia os campos de Task/intervalo.
+
 GET /dashboard/summary exige date no formato AAAA-MM-DD e aceita username opcional. A resposta contém total diário e categorias, não Task, jornada nem período arbitrário. A query atual agrupa por date(captured_at) sem declarar fuso de negócio; consulte [BE-07](PENDENCIAS_BACKEND.md#be-07--definir-captura-futura-e-fuso-do-dia-de-negócio).
 
 ### Tasks
@@ -64,29 +67,32 @@ CSV devolve as colunas username, category e total_seconds; PDF apresenta total p
 
 ## Erros e validação no cliente
 
-O cliente mapeia falhas HTTP comuns para mensagens seguras e preserva status/detalhes em ApiError sem exibir texto cru do servidor. 401 em chamada autenticada encerra sessão; 403 não é tratado como token expirado. 400/422 indicam entrada inválida; 404 recurso ausente ou não acessível; 409 conflito; 429 muitas requisições; 5xx indisponibilidade do serviço.
+O cliente mapeia falhas HTTP comuns para mensagens seguras e preserva status/detalhes em ApiError sem exibir texto cru do servidor. 401 em chamada autenticada notifica o encerramento somente quando o token usado ainda pertence à sessão atual; respostas de sucesso de tokens anteriores são descartadas. 403 não é tratado como token expirado. 400/422 indicam entrada inválida; 404 recurso ausente ou não acessível; 409 conflito; 429 muitas requisições; 5xx indisponibilidade do serviço.
 
 As respostas de JSON passam por validadores de formato. Chamadas têm timeout, AbortController e tratamento separado para cancelamento, timeout, falha de rede, JSON inválido e resposta incompatível. Exportações validam content-type e leem Blob. A validação de cliente não substitui teste de autorização ou persistência no servidor.
 
 ## Demonstrações e propostas
 
-Os caminhos abaixo não são contratos do Backend nem são chamados pelo api.js de produção. Eles aparecem em dev-mocks/client.js e handlers.js sob o modo de desenvolvimento/MSW:
+Os caminhos abaixo aparecem em dev-mocks/client.js e handlers.js sob o modo de desenvolvimento/MSW. Jornada e resumo também possuem métodos candidatos autenticados em api.js, com chamadas automáticas desativadas por padrão. Os demais continuam exclusivamente demonstrativos:
 
-| Caminho candidato            | Uso de desenvolvimento                           | Situação do Backend                                          |
-| ---------------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
-| GET /dashboard/tasks-summary | Retorna resumo simulado vazio; filtros validados | Não implementado; esperado pela issue #140, depende de BE-12 |
-| GET /dashboard/attendance    | Exercita estados de presença com fixtures        | Não implementado                                             |
-| GET /dashboard/task-hours    | Exercita schema de horas com lista vazia         | Não implementado                                             |
-| GET /agents/status           | Demonstra estados fixos de Agent                 | Não implementado                                             |
+| Caminho candidato            | Uso de desenvolvimento                           | Situação do Backend                                                                                                              |
+| ---------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| GET /dashboard/tasks-summary | Retorna resumo simulado vazio; filtros validados | Não implementado; esperado pela issue [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157), depende de BE-12 |
+| GET /dashboard/attendance    | Exercita estados de presença com fixtures        | Não implementado                                                                                                                 |
+| GET /dashboard/task-hours    | Exercita schema de horas com lista vazia         | Não implementado                                                                                                                 |
+| GET /agents/status           | Demonstra estados fixos de Agent                 | Não implementado                                                                                                                 |
 
-Essas respostas exercitam estados da interface, não produtividade, presença, persistência nem integração real. O contrato de Task analytics, seu armazenamento e sua semântica precisam ser aprovados antes de marcar uma rota como oficial. Consulte [Pendências Backend](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-agregação-real-por-task).
+Essas respostas exercitam estados da interface, não produtividade, presença, persistência nem integração real. O contrato de Task analytics, seu armazenamento e sua semântica precisam ser aprovados antes de marcar uma rota como oficial. Consulte [Pendências Backend](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-analytics-reais-por-task).
 
 ### Formas candidatas preservadas
 
-As formas abaixo foram propostas em revisões anteriores para discussão. Não são OpenAPI publicado, payload garantido nem integração disponível no cliente de produção.
+As formas abaixo não são OpenAPI publicado nem payload garantido. As duas primeiras estão preparadas no cliente real, mas permanecem desativadas por padrão no Dashboard. A ativação só pode ocorrer após confirmação dos contratos em homologação.
 
-- **GET /dashboard/attendance?date=AAAA-MM-DD&username=...**: sugestão de resposta com date, timezone, as_of e users com username, first_activity_at e last_activity_at. America/Sao_Paulo era a sugestão de fuso. Horários seriam primeiro/último registro capturado, não início/fim formal da jornada. Ver [BE-14](PENDENCIAS_BACKEND.md#be-14--fornecer-resumo-diário-de-primeiro-e-último-registro).
+- **GET /dashboard/attendance?date=AAAA-MM-DD&username=...**: `api.attendance(date, username, signal)` envia Bearer e valida com `validAttendance`; resposta com date, timezone, as_of e users com username, first_activity_at e last_activity_at. A issue #140 estabelece primeiro/último `captured_at` no dia civil de America/Sao_Paulo, não início/fim formal da jornada. Rejeita data e colaborador divergentes; `VITE_ENABLE_ATTENDANCE=1` habilita a consulta. Ver [BE-14](PENDENCIAS_BACKEND.md#be-14--fornecer-resumo-diário-de-primeiro-e-último-registro).
+- **GET /dashboard/tasks-summary?date=AAAA-MM-DD&username=...&task_id=...**: `api.taskSummary(date, username, taskId, signal)` envia Bearer de gestor e valida com `validTaskSummary`; resposta candidata `{date, timezone, tasks:[{task_id, title, total_seconds, collaborators}]}`. Rejeita data e Task divergentes. O fuso do dia, definição dos segundos, inclusão de atividade sem Task e regra para Task removida precisam de aprovação. `VITE_ENABLE_TASK_ANALYTICS=1` habilita a consulta. Ainda não existe rota Backend no código consultado.
 - **GET /dashboard/task-hours?start_date=...&end_date=...&username=...&task_id=...**: sugestão histórica de intervalo inclusivo, timezone e tasks com task_id, description e total_seconds; sem ordenação por produtividade ou ranking. O limite de datas, quais eventos contam como duração, Tasks sem registros e eventos sem task_id permanecem decisões de produto/Backend.
 - **GET /agents/status?username=...**: sugestão de lista por máquina com username, hostname, last_record_at e connection_status. offline após mais de 900 segundos era uma hipótese da proposta, dependente de instante de recebimento do servidor; não é regra implementada.
+
+Produtividade por Task e timeline também não têm rotas/leitura aprovadas. O Frontend conserva formas de apresentação candidatas e os componentes mostram a dependência sem solicitar endpoints inexistentes em produção. `productive_seconds` exige regra explícita; não é derivado de `is_idle`. Consulte [BE-12](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-analytics-reais-por-task).
 
 As propostas antigas de CRUD autenticado e de associação foram substituídas pelos contratos atuais /tasks/* e POST /collaborators/associate. GET /auth/association-code e POST /associate/ não são rotas atuais do Backend.

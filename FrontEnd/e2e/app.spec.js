@@ -415,6 +415,7 @@ test('menu móvel aceita teclado e tema escuro', async ({ page }) => {
 
 for (const [width, height] of [
   [320, 568],
+  [360, 800],
   [375, 667],
   [390, 844],
   [768, 1024],

@@ -4,6 +4,26 @@ import { formatAttendanceTime, isCurrentDateInTimezone } from './attendance';
 const timezone = 'America/Sao_Paulo';
 
 describe('attendance date and timestamp formatting', () => {
+  it('formats the same timestamp explicitly in different browser timezones', () => {
+    const timestamp = '2026-11-30T11:00:00Z';
+    expect(formatAttendanceTime(timestamp, 'America/Sao_Paulo')).toBe('08:00');
+    expect(formatAttendanceTime(timestamp, 'UTC')).toBe('11:00');
+    expect(formatAttendanceTime(timestamp, 'America/New_York')).toBe('06:00');
+    expect(formatAttendanceTime(timestamp, 'Europe/Lisbon')).toBe('11:00');
+  });
+
+  it('applies the Sao Paulo civil-date boundary at the UTC midnight rollover', () => {
+    expect(isCurrentDateInTimezone('2026-11-30', timezone, new Date('2026-12-01T02:50:00Z'))).toBe(
+      true,
+    );
+    expect(isCurrentDateInTimezone('2026-11-30', timezone, new Date('2026-12-01T03:10:00Z'))).toBe(
+      false,
+    );
+    expect(isCurrentDateInTimezone('2026-12-01', timezone, new Date('2026-12-01T03:10:00Z'))).toBe(
+      true,
+    );
+  });
+
   it('formats UTC timestamps on the Sao Paulo business date', () => {
     expect(formatAttendanceTime('2026-10-13T11:15:00Z', timezone)).toBe('08:15');
     expect(formatAttendanceTime('2026-10-14T02:42:00Z', timezone)).toBe('23:42');

@@ -11,11 +11,14 @@ export function useTaskAnalytics(
   date,
   username,
   taskId,
-  { scopeKey = '', enabled = true } = {},
+  { scopeKey = '', enabled = true, analyticsEnabled = false } = {},
 ) {
-  const source = useMemo(() => createTaskAnalyticsSource({ demoClient: devApi }), [devApi]);
-  const tasksKey = String(scopeKey || '');
-  const summaryKey = `${tasksKey}|${date}|${username}|${taskId}`;
+  const source = useMemo(
+    () => createTaskAnalyticsSource({ demoClient: devApi, analyticsEnabled }),
+    [devApi, analyticsEnabled],
+  );
+  const tasksKey = JSON.stringify([scopeKey, enabled, source.mode]);
+  const summaryKey = JSON.stringify([tasksKey, date, username, taskId, Boolean(source.summary)]);
   const [tasksResult, setTasksResult] = useState(emptyTasks);
   const [summaryResult, setSummaryResult] = useState(emptySummary);
   const tasksRequest = useRef(null);
@@ -96,7 +99,7 @@ export function useTaskAnalytics(
     [loadSummary, loadTasks],
   );
 
-  useAutoRefresh(refresh, enabled && source.mode === 'demo');
+  useAutoRefresh(refresh, enabled && Boolean(source.summary));
 
   const retry = useCallback(() => {
     void refresh();

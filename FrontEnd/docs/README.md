@@ -1,30 +1,31 @@
-# Documentação do Frontend
+﻿# Documentação do Frontend
 
-Este índice organiza a documentação técnica do Frontend do TimeTracker. Revisão documental realizada em **07/11/2026**, no HEAD **c05d282**. O código funcional mais recente usado como evidência está no commit **c47346a**; o commit seguinte registra documentação e não altera código.
+Índice da documentação técnica do TimeTracker Frontend. Esta revisão partiu do commit `99957592f03f816bc0bc0abe0974bb3023de2dfa`, branch `main`, com working tree limpo. O `upstream/main` está em `db4f38331acba911247d7c25bc02898c52f3ce25`, merge do PR #163; o checkout está quatro commits à frente e zero atrás. O pacote Frontend é `1.1.0`.
 
 ## Estado geral
 
-Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks e seleção de colaboradores da equipe estão implementados no Frontend e nos contratos locais. A última execução registrada em 07/11/2026 aprovou 372 testes Vitest e 34 cenários E2E; dois cenários opt-in de API real foram ignorados. Não há homologação da API real, implantação HTTPS nem métricas reais por Task. A seleção de Tasks no Agent e o envio de task_id ainda não estão integrados. Configurações e categorias continuam globais no Backend observado. Os documentos de requisitos divergem sobre PWA; essa decisão está em FE-04.
+Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks, seleção de colaboradores, Dashboard, realtime, configurações e exportações estão implementados e passaram pela regressão local. `npm run check:full` passou com 416 testes Vitest em 70 arquivos, cobertura de 94,04% statements, 91,13% branches, 95,23% functions e 96,46% lines; Playwright aprovou 35 testes e ignorou 7 casos opt-in de API real. Consulte [Testes](TESTES.md) para baseline, comandos e limites.
+
+Os métodos candidatos de jornada e resumo por Task usam autenticação, validação de resposta e flags independentes, desativadas por padrão. O Backend consultado não declara `/dashboard/attendance` nem `/dashboard/tasks-summary`; a homologação real, CORS e HTTPS aguardam ambiente autorizado. Produtividade e timeline permanecem sem contratos publicados. O PR #163 implementou persistência no novo endpoint de sincronização, mas o Agent consultado continua usando a rota legada. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) e [Pendências](PENDENCIAS_FRONTEND.md) para o estado preciso.
 
 ## Índice
 
-| Documento                                     | Fonte principal para                                             |
-| --------------------------------------------- | ---------------------------------------------------------------- |
-| [Pendências Backend](PENDENCIAS_BACKEND.md)   | Trabalho do Backend e decisões externas que bloqueiam o Frontend |
-| [Pendências Frontend](PENDENCIAS_FRONTEND.md) | Trabalho, integração ou validação atribuídos ao Frontend         |
-| [Alterações](ALTERACOES.md)                   | Histórico único e cronológico do projeto                         |
-| [Arquitetura](ARQUITETURA.md)                 | Camadas, fluxos e limites técnicos vigentes                      |
-| [Contratos da API](CONTRATOS_API.md)          | Endpoints consumidos, payloads, respostas e status               |
-| [Funcionalidades](FUNCIONALIDADES.md)         | Inventário do comportamento visível por módulo                   |
-| [Testes](TESTES.md)                           | Suítes, comandos, último resultado e limites de validação        |
-
-Para entender o comportamento atual, consulte primeiro [Funcionalidades](FUNCIONALIDADES.md), depois [Arquitetura](ARQUITETURA.md) e [Contratos da API](CONTRATOS_API.md). Use as duas listas de pendências para trabalho aberto e [Alterações](ALTERACOES.md) para decisões e estados históricos.
+| Documento                                            | Fonte principal para                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
+| [Pendências Backend](PENDENCIAS_BACKEND.md)          | Trabalho do Backend e decisões externas que bloqueiam o Frontend |
+| [Pendências Frontend](PENDENCIAS_FRONTEND.md)        | Trabalho, integração ou validação atribuídos ao Frontend         |
+| [Alterações](ALTERACOES.md)                          | Histórico cronológico do projeto                                 |
+| [Arquitetura](ARQUITETURA.md)                        | Camadas, fluxos e limites técnicos vigentes                      |
+| [Contratos da API](CONTRATOS_API.md)                 | Endpoints consumidos, payloads, respostas e status               |
+| [Funcionalidades](FUNCIONALIDADES.md)                | Inventário do comportamento visível por módulo                   |
+| [Testes](TESTES.md)                                  | Suítes, comandos, evidências atuais e limites de validação       |
+| [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) | Integrações candidatas, status e validação desta revisão         |
 
 ## Convenções de estado
 
 - **Pendente:** requisito necessário ainda sem implementação.
 - **Parcialmente implementado:** parte do comportamento está presente, com lacunas verificáveis.
-- **Implementado, não homologado:** código e testes locais existem, mas integração real não foi comprovada.
+- **Implementado, não homologado:** código e testes locais existem, mas a integração real não foi comprovada.
 - **Bloqueado:** depende de contrato, decisão ou ambiente externo identificado.
 - **Resolvido:** requisitos do item foram comprovados; sai da lista ativa e, quando relevante, vai para Alterações.
 - **Demonstração:** comportamento sustentado por fixtures/MSW, sem prova de persistência ou API real.
@@ -34,13 +35,13 @@ O estado oficial de uma Issue no GitHub não equivale ao estado técnico. Uma im
 
 ## Manutenção
 
-1. Registre novas dependências do Backend apenas em [Pendências Backend](PENDENCIAS_BACKEND.md) e trabalho exclusivo da aplicação em [Pendências Frontend](PENDENCIAS_FRONTEND.md).
-2. Registre mudanças efetivas em [Alterações](ALTERACOES.md), adicionando-as à seção da data existente.
+1. Registre novas dependências do Backend em [Pendências Backend](PENDENCIAS_BACKEND.md) e trabalho exclusivo da aplicação em [Pendências Frontend](PENDENCIAS_FRONTEND.md).
+2. Registre mudanças efetivas em [Alterações](ALTERACOES.md), com data, base e evidências.
 3. Mantenha contratos, arquitetura e funcionalidades em seus documentos principais.
-4. Atualize em [Testes](TESTES.md) somente estratégia e resultados realmente executados, com commit e ambiente.
+4. Atualize em [Testes](TESTES.md) somente resultados realmente executados, com commit e ambiente.
 5. Retire da lista ativa itens comprovadamente concluídos; preserve decisões relevantes no histórico.
-6. Não declare funcionalidade concluída sem evidência adequada e diferencie código, testes, homologação e dependências externas.
+6. Diferencie código, testes locais, homologação e dependências externas.
 
 ## Fontes e escopo
 
-O código atual e seus testes têm precedência para descrever implementação; requisitos definem comportamento esperado. Backend, Agent e requisitos podem ser consultados para auditoria, mas esta documentação não altera arquivos desses diretórios. Consulte a pasta [requisitos](../../requisitos/README.md) para os documentos de origem.
+O código atual e seus testes têm precedência para descrever implementação; requisitos definem comportamento esperado. Backend, Agent e requisitos podem ser consultados para auditoria, mas esta documentação não altera arquivos desses diretórios. Consulte [requisitos](../../requisitos/README.md) para os documentos de origem.
