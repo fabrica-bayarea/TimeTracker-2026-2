@@ -1,12 +1,18 @@
 import uuid
 from datetime import datetime, date, timedelta, timezone
 
-from sqlalchemy import func, and_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from . import models, schemas, security
-from .utils import MAX_IDLE_SECONDS, generate_association_code
+from .utils import (
+    DASHBOARD_TIMEZONE,
+    DASHBOARD_TZ,
+    MAX_IDLE_SECONDS,
+    generate_association_code,
+    local_day_bounds_utc,
+)
 
 REALTIME_DISPLAY_WINDOW_HOURS = 24  # até quando um colaborador some da lista por falta de dados
 IDLE_AFTER_SECONDS = 300     # >5min sem novo evento -> "ausente"
@@ -358,6 +364,16 @@ def update_task(
 
 
 def delete_task(db: Session, db_task: models.Task) -> None:
+    # O histórico de atividades nunca é apagado junto com a task: só perde o
+    # vínculo. O `ON DELETE SET NULL` da FK faz isso no PostgreSQL; fazer
+    # aqui também garante o mesmo resultado em bancos sem FK ativa (SQLite)
+    (
+        db.query(models.ActivityLog)
+          .filter(models.ActivityLog.task_id == db_task.id)
+          .update({models.ActivityLog.task_id: None},
+                  synchronize_session=False)
+    )
+
     db.delete(db_task)
     db.commit()
 
@@ -479,6 +495,36 @@ def _match_category(
 
 
 # Activity Logs
+def _assigned_task_id(
+        db: Session,
+        task_id: uuid.UUID | None,
+        user: models.User,
+) -> uuid.UUID | None:
+    """
+    `task_id` se a task for do gestor do colaborador e estiver atribuída a
+    ele; senão None. A leitura é preservada sem vínculo em vez de recusada,
+    para o Agente não perder registros por uma task desatualizada
+    """
+    if task_id is None or user.manager_id is None:
+        return None
+
+    assigned = (
+        db.query(models.Task.id)
+          .join(
+              models.task_assignments,
+              models.task_assignments.c.task_id == models.Task.id,
+          )
+          .filter(
+              models.Task.id == task_id,
+              models.Task.manager_id == user.manager_id,
+              models.task_assignments.c.user_id == user.id,
+          )
+          .first()
+    )
+
+    return task_id if assigned else None
+
+
 def create_activity_log(
         db: Session,
         log: schemas.ActivityLogCreate,
@@ -497,6 +543,7 @@ def create_activity_log(
         window_title=log.window_title,
         duration_seconds=log.duration_seconds,
         category_id=category_id,
+        task_id=_assigned_task_id(db, log.task_id, user),
         is_idle=log.is_idle,
         captured_at=log.captured_at or datetime.now(timezone.utc),
     )
@@ -810,6 +857,169 @@ def get_daily_summary(
     return schemas.DailySummaryResponse(
         date=target_date.isoformat(),
         users=users_summary
+    )
+
+
+UNASSIGNED_TASK_TITLE = "Sem Task / Atividades Gerais"
+
+
+def get_tasks_summary(
+        db: Session,
+        target_date: date,
+        username: str | None = None,
+        task_id: uuid.UUID | None = None,
+        *,
+        manager_id: uuid.UUID,
+) -> schemas.TaskSummaryResponse:
+    """
+    Tempo registrado por task no dia civil de `target_date` (fuso do
+    Dashboard), no formato que o Dashboard valida (`validTaskSummary`)
+
+    - Só entram colaboradores da equipe e tasks do gestor.
+    - A atividade sem task vira uma linha com `task_id` nulo (some quando se
+      filtra por `task_id`). Vínculo com task de outro gestor não entra em
+      nenhuma linha.
+    - Sem ranking (RN-19): tasks em ordem alfabética, linha geral por último
+      e colaboradores em ordem alfabética.
+    """
+    day_start, day_end = local_day_bounds_utc(target_date)
+
+    query = (
+        db.query(
+            models.Task.id.label("task_id"),
+            models.Task.title,
+            models.User.id.label("user_id"),
+            models.User.username,
+            models.User.full_name,
+            func.sum(models.ActivityLog.duration_seconds).label("total"),
+        )
+        .select_from(models.ActivityLog)
+        .join(models.User, models.User.id == models.ActivityLog.user_id)
+        .outerjoin(
+            models.Task,
+            and_(
+                models.Task.id == models.ActivityLog.task_id,
+                models.Task.manager_id == manager_id,
+            ),
+        )
+        .filter(
+            models.ActivityLog.captured_at >= day_start,
+            models.ActivityLog.captured_at < day_end,
+            models.User.manager_id == manager_id,
+            # Sem task, ou com task do próprio gestor (descarta vínculos
+            # que o outer join acima não reconheceu)
+            or_(
+                models.ActivityLog.task_id.is_(None),
+                models.Task.id.is_not(None),
+            ),
+        )
+    )
+
+    if username:
+        query = query.filter(models.User.username == username)
+
+    if task_id:
+        query = query.filter(models.Task.id == task_id)
+
+    rows = query.group_by(
+        models.Task.id,
+        models.Task.title,
+        models.User.id,
+        models.User.username,
+        models.User.full_name,
+    ).all()
+
+    entries: dict[uuid.UUID | None, schemas.TaskSummaryEntry] = {}
+
+    for row in rows:
+        entry = entries.setdefault(row.task_id, schemas.TaskSummaryEntry(
+            task_id=row.task_id,
+            title=row.title if row.task_id else UNASSIGNED_TASK_TITLE,
+            total_seconds=0,
+            collaborators=[],
+        ))
+
+        entry.total_seconds += int(row.total or 0)
+        entry.collaborators.append(schemas.TaskCollaboratorOut(
+            id=row.user_id, username=row.username, full_name=row.full_name,
+        ))
+
+    ordered = sorted(
+        entries.values(),
+        key=lambda e: (
+            e.task_id is None, e.title.casefold(), str(e.task_id or ""),
+        ),
+    )
+
+    for entry in ordered:
+        entry.collaborators.sort(key=lambda c: c.username)
+
+    return schemas.TaskSummaryResponse(
+        date=target_date.isoformat(),
+        timezone=DASHBOARD_TIMEZONE,
+        tasks=ordered,
+    )
+
+
+def get_attendance(
+        db: Session,
+        target_date: date,
+        username: str | None = None,
+        *,
+        manager_id: uuid.UUID,
+) -> schemas.AttendanceResponse:
+    """
+    Primeiro e último `captured_at` de cada colaborador da equipe no dia
+    civil de `target_date` (fuso do Dashboard). Colaborador sem registros no
+    dia aparece com os dois campos nulos
+    """
+    day_start, day_end = local_day_bounds_utc(target_date)
+
+    team = (
+        db.query(models.User)
+          .filter(models.User.manager_id == manager_id)
+          .order_by(models.User.username)
+    )
+
+    if username:
+        team = team.filter(models.User.username == username)
+
+    users = team.all()
+
+    bounds = {}
+
+    if users:
+        rows = (
+            db.query(
+                models.ActivityLog.user_id,
+                func.min(models.ActivityLog.captured_at),
+                func.max(models.ActivityLog.captured_at),
+            )
+            .filter(
+                models.ActivityLog.user_id.in_([u.id for u in users]),
+                models.ActivityLog.captured_at >= day_start,
+                models.ActivityLog.captured_at < day_end,
+            )
+            .group_by(models.ActivityLog.user_id)
+            .all()
+        )
+        bounds = {user_id: (first, last) for user_id, first, last in rows}
+
+    def local(value: datetime | None) -> datetime | None:
+        return None if value is None else _as_utc(value).astimezone(DASHBOARD_TZ)
+
+    return schemas.AttendanceResponse(
+        date=target_date.isoformat(),
+        timezone=DASHBOARD_TIMEZONE,
+        as_of=datetime.now(timezone.utc).astimezone(DASHBOARD_TZ),
+        users=[
+            schemas.UserAttendance(
+                username=user.username,
+                first_activity_at=local(bounds.get(user.id, (None, None))[0]),
+                last_activity_at=local(bounds.get(user.id, (None, None))[1]),
+            )
+            for user in users
+        ],
     )
 
 
