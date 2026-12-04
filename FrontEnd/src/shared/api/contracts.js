@@ -54,8 +54,7 @@
  */
 
 /**
- * Candidate response shape only; the Backend does not currently expose
- * GET /dashboard/attendance.
+ * Response from the authenticated daily attendance endpoint.
  * @typedef {{ date: string, timezone: 'America/Sao_Paulo', as_of: string, users: AttendanceUser[] }} Attendance
  */
 
@@ -71,7 +70,7 @@
  */
 
 /**
- * Candidate shape for GET /dashboard/tasks-summary; not an implemented backend contract.
+ * Response entry from the authenticated GET /dashboard/tasks-summary endpoint.
  * A null task_id represents general activity without a linked Task.
  * @typedef {{ task_id: string | null, title: string, total_seconds: number, collaborators: TaskCollaborator[] }} TaskSummaryEntry
  */

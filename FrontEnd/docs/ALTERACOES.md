@@ -1,5 +1,20 @@
 # Alterações do frontend
 
+## 04/12/2026
+
+### Integração, correção temporal e homologação local
+
+**Base:** `main`, commit `0e050fb8685bcd9597409b3f558c0090ee9058ac`; working tree limpo no início. `origin/main` e `upstream/main` apontavam para o mesmo commit. Backend e Agent foram consultados somente para leitura.
+
+- Confirmadas no Backend as rotas autenticadas `/dashboard/tasks-summary` e `/dashboard/attendance`, com schemas/filtros compatíveis com `validTaskSummary` e `validAttendance`. Atualizados comentários, mensagens dos cards e documentação que ainda afirmavam que as rotas não existiam.
+- Corrigido `todayIso()` para usar o dia civil `America/Sao_Paulo`, independente do fuso do navegador. O card de jornada passou a apresentar o instante `as_of` da resposta; títulos e mensagens deixam claro que primeiro/último registro não representam ponto ou jornada concluída.
+- Mantidas as flags analíticas independentes em `0` no `.env.example`: o Backend local tem contrato compatível, mas não há API implantada, CORS adequado nem contas autorizadas para homologação real. As quatro combinações foram compiladas e verificadas sem consultas externas.
+- `npm audit` encontrou uma vulnerabilidade crítica em `cross-spawn` e uma alta em `ws`, ambas de dependências de desenvolvimento. `npm audit fix` atualizou apenas versões compatíveis no lockfile; `npm ci`, `npm audit` e `npm audit --omit=dev` terminaram sem vulnerabilidades.
+- `npm run check:full` passou: 419 testes Vitest em 71 arquivos; cobertura de 94,10% statements, 91,23% branches, 95,25% functions e 96,53% lines; Playwright local com 35 aprovados, zero falhas e 7 casos reais ignorados. Os testes de contrato/HTTP simulados (15), configuração do runner (7) e bundle (5) passaram.
+- CORS com wildcard e credenciais, diferença temporal do `/dashboard/summary`, fluxo legado do Agent e ausência de ambiente real foram documentados como dependências externas. Nenhum arquivo fora de `FrontEnd/` foi alterado; nenhum commit, push, merge, publicação ou chamada de API real foi executado.
+
+**Escopo detalhado, critérios e PR sugerido:** [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md). **Evidências:** [Testes](TESTES.md) e [Pendências Frontend](PENDENCIAS_FRONTEND.md).
+
 ## 01/12/2026
 
 ### Finalização, regressão e homologação local do Frontend

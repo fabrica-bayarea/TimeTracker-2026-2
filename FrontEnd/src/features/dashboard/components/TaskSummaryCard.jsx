@@ -25,9 +25,8 @@ export function TaskSummaryCard({
         </h2>
         <div className="mt-3">
           <IntegrationNotice>
-            A API não fornece uma consulta real de duração por Task. O Backend já persiste `task_id`
-            nas atividades sincronizadas, mas os endpoints de leitura não expõem esse vínculo nem
-            oferecem uma agregação escopada ao gestor autenticado.
+            O resumo por Task não está habilitado neste ambiente. Quando habilitado, a API retorna
+            os tempos agregados por Task e os colaboradores que registraram atividade.
           </IntegrationNotice>
         </div>
       </section>
@@ -125,7 +124,8 @@ export function TaskSummaryCard({
         </ul>
       ) : null}
       <p className="mt-4 text-xs muted">
-        A ordenação e o total consolidado permanecem sob definição. Nenhum ranking é calculado.
+        Os tempos são agregados pela API. Colaboradores identificam quem registrou atividade; o
+        total não é somado novamente por pessoa. Nenhum ranking é calculado.
       </p>
     </section>
   );

@@ -79,7 +79,7 @@ export function DashboardFilters({
         <span id="task-filter-help" className="mt-1 block text-xs font-normal muted">
           {analyticsEnabled
             ? 'Não altera os indicadores gerais; filtra o resumo por Task solicitado à API.'
-            : 'Não altera os indicadores gerais; a consolidação real por Task aguarda a API.'}
+            : 'Não altera os indicadores gerais; o resumo real por Task não está habilitado neste ambiente.'}
         </span>
       </label>
       <div className="flex flex-wrap items-end gap-2 sm:col-span-2">

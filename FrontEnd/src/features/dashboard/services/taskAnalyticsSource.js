@@ -1,6 +1,6 @@
 import { api } from '../../../shared/api/api';
 
-/** Real analytics requires explicit activation after Backend contract verification. */
+/** Real analytics is enabled per environment after deployment readiness is confirmed. */
 export function createTaskAnalyticsSource({
   demoClient = null,
   apiClient = api,

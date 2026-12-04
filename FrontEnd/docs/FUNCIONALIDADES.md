@@ -1,6 +1,6 @@
 # Funcionalidades do Frontend
 
-Inventário do comportamento observável em **01/12/2026**, sobre a branch `main`, commit base **9995759**. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada.
+Inventário do comportamento observável em **04/12/2026**, sobre a branch `main`, commit auditado `0e050fb8685bcd9597409b3f558c0090ee9058ac`. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada.
 
 ## Login e sessão
 
@@ -12,11 +12,11 @@ O código pode ser exibido e copiado pelo gestor. A associação ponta a ponta a
 
 ## Dashboard
 
-**Estado:** dados diários e realtime disponíveis; analytics por Task indisponível em produção.
+**Estado:** dados diários e realtime implementados; jornada e resumo por Task integrados ao contrato local do Backend e habilitados por ambiente; homologação real pendente.
 
-O Painel consulta resumo diário, equipe, estado de atividade e código do gestor. O botão Atualizar também renova a jornada quando sua integração está habilitada. Filtros de data e colaborador afetam as fontes compatíveis. Aplicativo filtra a lista realtime no cliente. O catálogo de Tasks pode ser consultado pela API autenticada, mas a produção não tem endpoint de agregação por Task. A seção “Entrada e último registro” também fica indisponível em produção; a resposta simulada de jornada só é usada em desenvolvimento.
+O Painel consulta resumo diário, equipe, estado de atividade e código do gestor. `GET /dashboard/attendance` fornece primeiro e último registro por colaborador e o instante de atualização `as_of`; `GET /dashboard/tasks-summary` fornece segundos agregados por Task e colaboradores. As duas chamadas são autenticadas e controladas por flags independentes. O botão Atualizar também renova a jornada e o resumo por Task. Filtros de data e colaborador afetam as fontes compatíveis; `task_id` afeta somente o resumo por Task. A data atual dos filtros é calculada em `America/Sao_Paulo`, independente do fuso do navegador. O Dashboard não descreve primeiro/último registro como entrada, saída ou jornada concluída.
 
-Cards de resumo, produtividade e timeline por Task distinguem carregamento, falha, vazio e valores válidos. Em produção permanecem indisponíveis até existir contrato real; MSW pode mostrar apenas demonstração. O Frontend não converte atividade por categoria em produtividade por Task nem estima duração a partir de snapshots realtime. As dependências estão em [BE-12](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-agregação-real-por-task), [BE-14](PENDENCIAS_BACKEND.md#be-14--fornecer-resumo-diário-de-primeiro-e-último-registro) e [FE-02](PENDENCIAS_FRONTEND.md#fe-02--conectar-jornada-e-analytics-reais-do-dashboard).
+Os cards de jornada e resumo por Task distinguem carregamento, falha, vazio e valores válidos; quando a flag correspondente está desligada, indicam indisponibilidade por configuração do ambiente. MSW pode mostrar apenas demonstração. Produtividade e timeline por Task continuam indisponíveis porque não há contratos nem regras aprovadas. O Frontend não converte atividade por categoria em produtividade nem estima duração a partir de snapshots realtime. A integração local está pronta; a comprovação contra uma API implantada permanece em [FE-01/FE-02](PENDENCIAS_FRONTEND.md).
 
 ## Colaboradores
 

@@ -28,10 +28,10 @@ const summary = {
 };
 
 describe('TaskSummaryCard', () => {
-  it('não exibe valores nem gráficos enquanto o Backend não oferece consulta agregada por Task', () => {
+  it('informa quando a integração por Task está desativada neste ambiente', () => {
     render(<TaskSummaryCard />);
     expect(screen.getByRole('heading', { name: 'Tempo por Task' })).toBeInTheDocument();
-    expect(screen.getByText(/endpoints de leitura não expõem esse vínculo/)).toBeInTheDocument();
+    expect(screen.getByText(/não está habilitado neste ambiente/)).toBeInTheDocument();
     expect(screen.queryByText('1h 00min')).not.toBeInTheDocument();
   });
 
@@ -55,6 +55,7 @@ describe('TaskSummaryCard', () => {
       screen.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuenow')),
     ).toEqual(['100', '50']);
     expect(screen.getByText(/Colaboradores: Ana Souza/)).toBeInTheDocument();
+    expect(screen.getByText(/total não é somado novamente por pessoa/)).toBeInTheDocument();
     expect(screen.getByText(/Atividade geral sem Task/)).toBeInTheDocument();
     expect(screen.getByText(/Nenhum ranking é calculado/)).toBeInTheDocument();
     expect(screen.queryByText(/Total consolidado:/)).not.toBeInTheDocument();

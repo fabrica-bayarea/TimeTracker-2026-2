@@ -1,25 +1,25 @@
 # Pendências do Backend que impactam o Frontend
 
-Fonte canônica do trabalho ainda necessário no Backend e das decisões externas indispensáveis à sua implementação. Revisada em **01/12/2026**, com o PR [#163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163) integrado no `upstream/main` em **db4f383**; o checkout Frontend está em `9995759`, quatro commits à frente. Backend, Agent e requisitos foram consultados somente para leitura; não foi executada API real nem teste do Backend nesta revisão.
+Fonte canônica do trabalho ainda necessário no Backend e das decisões externas indispensáveis à sua implementação. Revisada em **04/12/2026**, commit `0e050fb8685bcd9597409b3f558c0090ee9058ac`; `origin/main` e `upstream/main` estavam sincronizados. Backend, Agent e requisitos foram consultados somente para leitura; não foi executada API real nem teste do Backend nesta revisão.
 
 “Pendente” descreve código/requisito ausente; “Parcialmente implementado” indica lacunas verificáveis; “Implementado, não homologado” indica código presente sem validação integrada; “Bloqueado” depende de decisão ou trabalho externo. A lista contém somente itens acionáveis. BE-01 e BE-02 da documentação anterior foram implementados no código local pelo PR #148 e saíram da lista ativa; o histórico está em [Alterações](ALTERACOES.md).
 
 ## Resumo
 
-| ID    | Estado                    | Prioridade | Tema                                              |
-| ----- | ------------------------- | ---------: | ------------------------------------------------- |
-| BE-03 | Bloqueado                 |         P1 | CORS e deploy HTTPS                               |
-| BE-04 | Pendente                  |         P1 | Seed de configuração com UUID                     |
-| BE-05 | Pendente                  |         P2 | Aplicação do limite de inatividade                |
-| BE-06 | Parcialmente implementado |         P1 | Idempotência de sync e desempate de eventos       |
-| BE-07 | Parcialmente implementado |         P1 | Capturas futuras e fuso de negócio                |
-| BE-08 | Parcialmente implementado |         P2 | Segurança e semântica das exportações             |
-| BE-09 | Pendente                  |         P2 | Unicidade e limites da configuração               |
-| BE-10 | Bloqueado                 |         P2 | Conectividade do Agent separada de inatividade    |
-| BE-11 | Pendente                  |         P1 | Consulta de Tasks pelo Agent                      |
-| BE-12 | Parcialmente implementado |         P1 | Persistência e analytics reais por Task           |
-| BE-13 | Bloqueado                 |         P1 | Política de acesso para configuração e categorias |
-| BE-14 | Bloqueado                 |         P2 | Consulta diária de primeiro e último registro     |
+| ID    | Estado                                              | Prioridade | Tema                                              |
+| ----- | --------------------------------------------------- | ---------: | ------------------------------------------------- |
+| BE-03 | Bloqueado                                           |         P1 | CORS e deploy HTTPS                               |
+| BE-04 | Pendente                                            |         P1 | Seed de configuração com UUID                     |
+| BE-05 | Pendente                                            |         P2 | Aplicação do limite de inatividade                |
+| BE-06 | Parcialmente implementado                           |         P1 | Idempotência de sync e desempate de eventos       |
+| BE-07 | Parcialmente implementado                           |         P1 | Capturas futuras e fuso de negócio                |
+| BE-08 | Parcialmente implementado                           |         P2 | Segurança e semântica das exportações             |
+| BE-09 | Pendente                                            |         P2 | Unicidade e limites da configuração               |
+| BE-10 | Bloqueado                                           |         P2 | Conectividade do Agent separada de inatividade    |
+| BE-11 | Pendente                                            |         P1 | Consulta de Tasks pelo Agent                      |
+| BE-12 | Analytics implementados; ingestão do Agent pendente |         P1 | Vínculo de atividades com Tasks e homologação     |
+| BE-13 | Bloqueado                                           |         P1 | Política de acesso para configuração e categorias |
+| BE-14 | Implementado; homologação real pendente             |         P2 | Consulta diária de primeiro e último registro     |
 
 ### BE-03 — Configurar CORS e deploy HTTPS por ambiente
 
@@ -67,9 +67,9 @@ O PR #163 adicionou `POST /activities/sync`, com deduplicação por colaborador,
 
 **Status:** Parcialmente implementado. **Prioridade:** P1. **Responsável:** Backend/produto, com Agent e Frontend. **Issues:** RF-27, RF-24, RF-25; relacionado à [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157). **Evidências:** [schemas.py](../../backend/app/schemas.py), [crud.py](../../backend/app/crud.py), [models.py](../../backend/app/models.py), [date.js](../src/shared/lib/date.js), [validators.js](../src/shared/api/validators.js).
 
-No caminho de sync do PR #163, `started_at` e `ended_at` exigem fuso e são normalizados para UTC. A rota legada ainda aceita `captured_at` sem limite futuro e sem exigir fuso; a idade realtime pode ficar negativa. O sumário agrupa com `date(captured_at)` sem declarar fuso ou referência da data civil. No Frontend, `todayIso()` usa o fuso local do navegador; a forma candidata de jornada valida `America/Sao_Paulo`.
+No caminho de sync do PR #163, `started_at` e `ended_at` exigem fuso e são normalizados para UTC. A rota legada ainda aceita `captured_at` sem limite futuro e sem exigir fuso; a idade realtime pode ficar negativa. O resumo geral `GET /dashboard/summary` agrupa com `date(captured_at)`, enquanto as rotas de attendance e tasks-summary usam limites UTC calculados para o dia civil de `America/Sao_Paulo`. O Frontend passou a calcular `todayIso()` nesse mesmo fuso; permanece uma diferença entre o resumo geral legado e os dois novos cards.
 
-**Trabalho restante e correção sugerida:** manter validação de instante zonado e UTC nos fluxos; definir limite de relógio futuro e um fuso de negócio comum para filtro, sumário e jornada; aplicar a referência de dia ao query do Backend e alinhar `todayIso()`/máximo de data no Frontend após aprovação. **Impacto:** em navegador fora do fuso de negócio, a data inicial pode divergir da data esperada pela API; hoje não é possível garantir que o resumo representa o dia de Brasília. **Aceite:** fuso e referência temporal publicados; testes de offset, meia-noite, data futura, clock skew e banco suportado; filtros FE/BE usam o mesmo dia civil. Backend define persistência/consulta; Frontend alinha o seletor depois do contrato; produto aprova a regra.
+**Trabalho restante e correção sugerida:** manter validação de instante zonado e UTC nos fluxos; definir limite de relógio futuro; alinhar também o endpoint legado `/dashboard/summary` ao dia civil aprovado para que os cards do Dashboard usem a mesma data de negócio. **Impacto:** próximo da meia-noite, o resumo geral pode incluir registros diferentes dos novos cards, apesar do mesmo filtro de data. **Aceite:** fuso e referência temporal publicados; testes de offset, meia-noite, data futura, clock skew e banco suportado; filtros FE/BE usam o mesmo dia civil. Backend define persistência/consulta; Frontend já alinha o seletor a São Paulo; produto aprova a regra.
 
 ### BE-08 — Corrigir segurança e semântica das exportações
 
@@ -105,28 +105,15 @@ O Agent chama GET /tasks/my-tasks com token de Agent. O Backend oferece GET /tas
 
 ### BE-12 — Persistir TaskId e fornecer analytics reais por Task
 
-**Status:** Parcialmente implementado; analytics de leitura bloqueados por dependência do Backend e decisões de produto. **Prioridade:** P1. **Responsável:** Backend e produto; Agent precisa alinhar a captura/sync. **Issues:** [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157), [#140](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/140) e [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141). **Evidências:** [models.py](../../backend/app/models.py), [schemas.py](../../backend/app/schemas.py), [activities.py](../../backend/app/routers/activities.py), [dashboard.py](../../backend/app/routers/dashboard.py), [QueueSenderService.cs](../../agent/Services/QueueSenderService.cs), [taskAnalyticsSource.js](../src/features/dashboard/services/taskAnalyticsSource.js), [contracts.js](../src/shared/api/contracts.js).
+**Status:** Endpoints de leitura implementados; fluxo de dados do Agent e homologação ponta a ponta pendentes. **Prioridade:** P1. **Responsáveis:** Backend (deploy/semântica de `/dashboard/summary`), Agent (envio de atividade vinculada), produto (eventual produtividade/timeline). **Issues:** [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157), [#140](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/140) e [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141). **Evidências:** [schemas.py](../../backend/app/schemas.py), [dashboard.py](../../backend/app/routers/dashboard.py), [crud.py](../../backend/app/crud.py), [activities.py](../../backend/app/routers/activities.py), [QueueSenderService.cs](../../agent/Services/QueueSenderService.cs), [api.js](../src/shared/api/api.js), [validators.js](../src/shared/api/validators.js).
 
-**Evidência do PR #163 (somente leitura):** `ActivityLog` agora persiste `task_id`, `scope`, `started_at` e `ended_at`; `duration_seconds` é calculado no sync e `captured_at` recebe `ended_at`. Esses campos entram pelo `POST /activities/sync`, que exige token de Agent. A resposta do sync contém somente confirmação/contagens/rejeições, sem os registros. O Agent neste checkout continua enviando `POST /activities/` e não envia `task_id`, `scope`, `started_at` ou `ended_at` por esse fluxo.
+**Contrato implementado no PR #165:** `GET /dashboard/tasks-summary` exige token de gestor e `date`; `username` e `task_id` são opcionais. O schema coincide com `validTaskSummary`: `date`, `timezone`, `tasks`; cada item tem `task_id` UUID ou nulo, `title`, `total_seconds` inteiro não negativo e `collaborators`. A consulta filtra `User.manager_id` e `Task.manager_id`, agrega os segundos no dia civil de São Paulo, ordena alfabeticamente e coloca atividades gerais ao final. A ausência de atividade retorna lista vazia; erro HTTP continua sendo erro. O código inclui filtros, isolamento entre gestores e exemplos compatíveis com os validadores do Frontend.
 
-| Campo persistido   | Escrita identificada no PR #163                                             | Disponível nos endpoints de leitura consumíveis pelo Frontend                                           |
-| ------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `task_id`          | Coluna/FK; campo opcional de `/activities/sync`                             | Não                                                                                                     |
-| `scope`            | Coluna; campo obrigatório (`in_scope`/`out_of_scope`) de `/activities/sync` | Não                                                                                                     |
-| `started_at`       | Coluna; campo com fuso obrigatório de `/activities/sync`                    | Não                                                                                                     |
-| `ended_at`         | Coluna; campo com fuso obrigatório de `/activities/sync`                    | Não; usado para definir `captured_at`                                                                   |
-| `duration_seconds` | Calculado como diferença entre `ended_at` e `started_at` no sync            | Só há retorno em evento individual do endpoint Agent legado; o Dashboard agrega por categoria, sem Task |
-| `captured_at`      | Definido como `ended_at` nos registros sincronizados                        | Realtime não o retorna; summary não retorna eventos nem Task                                            |
+**Limitação do fluxo de ingestão:** o PR #163 persiste `task_id`, `scope`, `started_at`, `ended_at` e duração calculada em `POST /activities/sync`. O Agent deste checkout ainda envia por `POST /activities/` e não encaminha esses campos. O endpoint de resumo está disponível, mas o volume de dados vinculados depende do alinhamento do Agent ao sync. Responsável pela alteração do cliente: equipe Agent; Backend mantém o contrato de sync e persistência.
 
-**Disponibilidade pela API:** `GET /activities/realtime` retorna usuário, máquina, processo, título, categoria, inatividade, idade e status; não expõe os seis campos de atividade. `GET /dashboard/summary` expõe segundos agrupados por categoria, sem Task nem eventos. `POST /activities/` devolve `duration_seconds` e `captured_at`, mas aceita token de Agent e não é uma leitura de analytics para o gestor. Não há `GET /dashboard/tasks-summary`, rota de produtividade por Task, nem timeline no router `dashboard.py`.
+**Produtividade e timeline:** não há contrato aprovado. Produto/Backend precisam definir o significado de `productive_seconds` (não inferir de `is_idle`), período/filtros, eventos e identificadores estáveis antes de qualquer integração.
 
-**Causa e impacto no Frontend:** persistir colunas não as disponibiliza em rotas de leitura. O catálogo de Tasks é real e autenticado, mas resumo, produtividade e timeline permanecem indisponíveis em produção; filtros de Task/data/colaborador não podem produzir analytics reais.
-
-**Contrato esperado para a #157 — proposta a aprovar, não contrato publicado:** `GET /dashboard/tasks-summary?date=AAAA-MM-DD&username=...&task_id=...`; JWT Bearer de gestor, escopo da equipe; data obrigatória, filtros `username` e `task_id` opcionais. Resposta 200 com `{date, timezone, tasks:[{task_id: UUID|null, title, total_seconds, collaborators:[{id: UUID, username, full_name?}]}]}`, segundos inteiros não negativos e timezone IANA explícito. Definir cálculo por intervalos persistidos, dia civil/fuso, regras de `scope`, Task removida/sem eventos e se atividade sem Task entra no resultado. Esperar 401 sem sessão, 422 para filtros inválidos e lista vazia válida quando não houver dados; erros HTTP não devem ser convertidos em vazio.
-
-**Produtividade e timeline:** não há contrato aprovado. Antes de conectar, produto/Backend devem definir o significado de `productive_seconds` (não inferir de `is_idle`), período/filtros, eventos e identificadores estáveis. A forma candidata existente no Frontend para produtividade é `{task_id,title,registered_seconds,productive_seconds}`; a timeline precisa de `task_id` e eventos com identificador, usuário, processo, `captured_at` zonado e duração, além da semântica de `scope`/inatividade.
-
-**Correção sugerida e aceite:** Backend publica schemas/OpenAPI e leituras autenticadas/escopadas; Agent envia os vínculos pela rota de sync; produto aprova semântica temporal e produtividade. Critério de aceite: dados retornados conferem com registros persistidos, filtros são aplicados no servidor, equipe cruzada é isolada e Tasks sem atividade/atividade sem Task seguem regras explícitas. O Frontend permanece sem chamadas de produção até haver rota implementada e contrato validado.
+**Impacto e pendência:** o Frontend integra o resumo real sob flag separada e não fabrica dados; uma resposta vazia pode refletir ausência de registros vinculados. A diferença temporal com `/dashboard/summary` e a falta de API implantada limitam a coerência/aceite ponta a ponta. Conclusão completa requer Agent usando sync, regra temporal uniforme nos resumos, isolamento real entre gestores e execução em ambiente descartável autorizado.
 
 ### BE-13 — Definir acesso a Configurações e Categorias
 
@@ -138,15 +125,11 @@ As rotas /config/* e /categories/* não exigem token nem têm escopo de gestor. 
 
 ### BE-14 — Fornecer resumo diário de primeiro e último registro
 
-**Status:** Bloqueado por dependência do Backend e decisão de produto. **Prioridade:** P2. **Responsável:** Backend/produto. **Issues/requisitos:** [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157), RF-27 e RF-24. **Evidências:** [dashboard.py](../../backend/app/routers/dashboard.py) não declara GET /dashboard/attendance; [schemas.py](../../backend/app/schemas.py) não tem resposta de jornada; [AttendanceSummary.jsx](../src/features/dashboard/components/AttendanceSummary.jsx) mantém a fonte indisponível em produção; [useAttendanceData.js](../src/features/dashboard/hooks/useAttendanceData.js) é usado pela demonstração.
+**Status:** Endpoint e schema implementados no PR #165; homologação real pendente. **Prioridade:** P2. **Responsável pela publicação/configuração:** Backend/DevOps; Frontend mantém integração e testes locais. **Issues/requisitos:** [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157), RF-27 e RF-24. **Evidências:** [dashboard.py](../../backend/app/routers/dashboard.py), [schemas.py](../../backend/app/schemas.py), [crud.py](../../backend/app/crud.py), [AttendanceSummary.jsx](../src/features/dashboard/components/AttendanceSummary.jsx), [useAttendanceData.js](../src/features/dashboard/hooks/useAttendanceData.js).
 
-**Problema e estado atual:** o resumo existente retorna duração por categoria, não os registros inicial e final do dia. A interface contém a tabela de jornada, mas só a disponibiliza quando recebe devApi em desenvolvimento. Não há contrato real de jornada; o Frontend não deriva horários do realtime.
+`GET /dashboard/attendance?date=AAAA-MM-DD&username=...` exige Bearer de gestor. `date` é obrigatório e `username` opcional. A resposta contém `{date, timezone, as_of, users:[{username, first_activity_at, last_activity_at}]}`; os horários usam `America/Sao_Paulo` e todos os colaboradores da equipe permanecem na lista, com ambos os horários nulos quando não há registros. Uma busca por colaborador de outra equipe retorna lista vazia. `as_of` representa o instante da consulta no servidor.
 
-**Contrato esperado pela #157 — proposta a aprovar, não contrato publicado:** `GET /dashboard/attendance?date=AAAA-MM-DD&username=...`; JWT Bearer de gestor e escopo da equipe; `date` obrigatório e `username` opcional. Resposta 200 com `{date, timezone, as_of, users:[{username, first_activity_at, last_activity_at}]}`; timestamps RFC 3339 com fuso explícito, `timezone` IANA, e o par de horários nulo quando não houver registro. Definir se pessoas sem registros são incluídas, datas futuras e semântica de dia civil/fuso. Esperar 401 sem sessão, 422 para data/filtro inválido e lista vazia válida para filtro sem correspondência.
-
-**Causa e trabalho restante:** há registros `captured_at`, mas nenhum endpoint seleciona primeiro/último do dia para o gestor; o resumo atual é agregado por categoria e não substitui essa consulta. Backend deve publicar a rota, filtrar gestor/username e documentar fuso, dia civil, pessoas sem registros e datas futuras; produto confirma que os valores representam registros observados, não ponto formal.
-
-**Impacto no Frontend:** jornada permanece indisponível em produção; o Frontend não infere horários do realtime. **Critérios de aceite:** timestamp representa primeiro/último registro persistido, não entrada/saída nem jornada cumprida; fuso/data civil e usuário sem registro são explícitos; filtro de gestor/username e respostas 401/422 são testados; erro não vira lista vazia.
+O Frontend valida o contrato, apresenta primeiro/último registro e o instante `as_of`, cancela chamadas antigas e não infere entrada, saída ou jornada trabalhada. Falta validar a rota publicada em ambiente autorizado, inclusive CORS, 401/403, fuso, filtros e isolamento entre gestores. O resumo geral legado ainda usa `date(captured_at)`, diferente do limite civil de São Paulo desta rota; sua unificação cabe ao Backend.
 
 ## Dependências externas que não são tarefas do Backend
 
@@ -166,20 +149,18 @@ As rotas /config/* e /categories/* não exigem token nem têm escopo de gestor. 
 - ANALYTICS-140: consolidado em BE-12 e FE-02.
 - DEPLOY-132: consolidado em BE-03.
 - GLOBAL-01: preservado como BE-13.
-- Proposta de jornada diária: preservada como BE-14, sem promover GET /dashboard/attendance a contrato oficial.
+- Jornada diária: GET /dashboard/attendance foi implementado no PR #165; BE-14 registra a homologação externa pendente.
 - Propostas GET /dashboard/task-hours e GET /agents/status: mantidas no catálogo candidato abaixo; não são tarefas de produção até aprovação de escopo/uso.
 
 ## Outras propostas contratuais não aprovadas
 
 As propostas antigas são contexto para decisões futuras e não estão implementadas no Backend. Não devem ser chamadas pelo cliente de produção sem aprovação e publicação.
 
-| Caminho candidato            | Parâmetros/forma sugerida no documento histórico                                                                          | Estado e decisões pendentes                                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| GET /dashboard/attendance    | date obrigatório, username opcional; date, timezone, as_of e users com username, first_activity_at e last_activity_at     | BE-14; decidir inclusão de pessoas sem registros, dia futuro e semântica do primeiro/último registro                                    |
-| GET /dashboard/task-hours    | start_date e end_date inclusivas, username e task_id opcionais; timezone e tasks com task_id, description e total_seconds | Não é consumido pela UI atual; decidir o que conta como duração, limite do intervalo, Tasks sem duração e atividade sem vínculo         |
-| GET /agents/status           | username opcional; lista por máquina com username, hostname, last_record_at e connection_status                           | Relacionado a BE-10; last_record_at deveria refletir recebimento do servidor; regra/status e identidade por máquina dependem de decisão |
-| GET /dashboard/tasks-summary | date obrigatório; username e task_id opcionais conforme #157; proposta descrita em BE-12                                  | Sem rota Backend ou schema publicado; não chamado pelo cliente de produção                                                              |
+| Caminho candidato         | Parâmetros/forma sugerida no documento histórico                                                                          | Estado e decisões pendentes                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| GET /dashboard/task-hours | start_date e end_date inclusivas, username e task_id opcionais; timezone e tasks com task_id, description e total_seconds | Não é consumido pela UI atual; decidir o que conta como duração, limite do intervalo, Tasks sem duração e atividade sem vínculo         |
+| GET /agents/status        | username opcional; lista por máquina com username, hostname, last_record_at e connection_status                           | Relacionado a BE-10; last_record_at deveria refletir recebimento do servidor; regra/status e identidade por máquina dependem de decisão |
 
-Na proposta de GET /agents/status, offline após mais de 900 segundos e unknown sem registro foram valores candidatos, não comportamento vigente. Na proposta de jornada, first_activity_at/last_activity_at são registros capturados, não ponto formal. A duração por Task não deve ser ordenada como ranking nem inferida por categoria.
+Na proposta de GET /agents/status, offline após mais de 900 segundos e unknown sem registro foram valores candidatos, não comportamento vigente. Em GET /dashboard/attendance, first_activity_at/last_activity_at são registros capturados, não ponto formal. A duração por Task não deve ser ordenada como ranking nem inferida por categoria.
 
 Os documentos de requisitos consultados definem CA-10, mas não foi encontrado CA-11 nem CA-12 em requisitos/requisitos/ca.md. As menções a esses IDs em registros antigos não foram usadas como aceite vigente; confirmar a fonte oficial se forem necessários.

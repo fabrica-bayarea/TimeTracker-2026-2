@@ -340,7 +340,7 @@ export const api = {
       request(summaryPath(date, username), { signal, authenticated: true }),
       validSummary,
     ),
-  // Contratos candidatos: ativar no Dashboard somente após homologação do Backend.
+  // Endpoints analíticos implementados no Backend; flags controlam a ativação por ambiente.
   attendance: async (date, username = '', signal) => {
     const data = await requestValidated(
       analyticsPath('attendance', date, username),

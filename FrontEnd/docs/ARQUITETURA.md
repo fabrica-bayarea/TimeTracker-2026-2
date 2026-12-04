@@ -1,6 +1,6 @@
 # Arquitetura do Frontend
 
-Este documento descreve a arquitetura observada em **01/12/2026**, sobre a branch `main`, commit base **9995759**. As alterações deste ciclo estão registradas em [Alterações](ALTERACOES.md). Para a visão funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
+Este documento descreve a arquitetura observada em **04/12/2026**, branch `main`, commit `0e050fb8685bcd9597409b3f558c0090ee9058ac`. As alterações desta revisão estão em [Alterações](ALTERACOES.md). Para comportamento funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
 
 ## Plataforma e entrada
 
@@ -39,7 +39,7 @@ Tasks em produção usam CRUD autenticado da API e carregam colaboradores por /u
 
 ## Dados do Dashboard
 
-Dashboard consulta resumo diário, colaboradores e atividade realtime como fontes separadas. Os filtros podem selecionar data, usuário, aplicação e Task, mas apenas parâmetros aceitos pelo endpoint afetam consultas de produção. O filtro e o card de analytics por Task continuam sem agregação real: o adaptador não chama rota inexistente em produção.
+Dashboard consulta resumo diário, colaboradores e atividade realtime como fontes separadas. As rotas autenticadas `GET /dashboard/attendance` e `GET /dashboard/tasks-summary` também estão implementadas; `VITE_ENABLE_ATTENDANCE` e `VITE_ENABLE_TASK_ANALYTICS` habilitam cada consulta separadamente por ambiente. Os filtros de data e colaborador são enviados a ambas; `task_id` é enviado somente ao resumo por Task. `todayIso()` usa o dia civil de `America/Sao_Paulo`, alinhado ao Backend. A jornada exibe primeiro/último `captured_at` e o `as_of` da resposta, sem apresentar os horários como entrada, saída ou horas trabalhadas.
 
 Os estados online, ausente e offline são recebidos do Backend. A classificação pode depender de idade de captured_at e is_idle; não é prova de conectividade do Agent. Sem linha recente, a aplicação apresenta “Sem dados”, sem transformar ausência em zero.
 
@@ -47,7 +47,7 @@ Os estados online, ausente e offline são recebidos do Backend. A classificaçã
 
 Mocks iniciam somente quando o build é de desenvolvimento e VITE_USE_MOCKS=true. O app monta depois de iniciar o Service Worker; se a inicialização falha, informa o problema em vez de trocar silenciosamente para a API real. Os handlers oferecem autenticação e equipe fixas, CRUD de Tasks em memória e respostas candidatas de analytics. O resumo simulado não comprova persistência nem contrato real.
 
-O verificador de produção [verify-production-bundle.mjs](../scripts/verify-production-bundle.mjs) impede handlers, worker e rotas demonstrativas no bundle. Em produção, a fonte de analytics por Task retorna indisponível até existir contrato real.
+O verificador de produção [verify-production-bundle.mjs](../scripts/verify-production-bundle.mjs) impede handlers, worker e rotas demonstrativas no bundle. Com flags desligadas, os cards explicam que a integração não está habilitada naquele ambiente; com flags ligadas, consomem os endpoints autenticados. As fixtures de MSW continuam exclusivas de desenvolvimento e não comprovam integração real.
 
 ```mermaid
 flowchart LR

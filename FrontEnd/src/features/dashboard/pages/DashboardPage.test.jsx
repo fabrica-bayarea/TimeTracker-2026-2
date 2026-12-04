@@ -28,7 +28,7 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('heading', { name: 'Código de associação' })).not.toBeInTheDocument();
   });
 
-  it('mostra os indicadores preparados e a dependência real de dados por Task', () => {
+  it('mostra os indicadores e identifica as integrações ainda desativadas no ambiente', async () => {
     useDashboardData.mockReturnValue({ data: fullData, loading: false, refresh: vi.fn() });
     render(<DashboardPage manager={{ id: 'manager-1' }} />);
 
@@ -38,12 +38,13 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Linha do tempo da Task' })).toBeInTheDocument();
     expect(
-      screen.getByText(/API não fornece uma consulta real de duração por Task/),
+      screen.getByText(/resumo por Task não está habilitado neste ambiente/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/API não fornece classificação de tempo produtivo/),
     ).toBeInTheDocument();
     expect(screen.getByText(/API não fornece consulta cronológica/)).toBeInTheDocument();
+    await screen.findByText(/Lista de Tasks indisponivel/);
   });
 
   it('exibe o estado pendente do código para o gestor autenticado sem afetar os indicadores', async () => {

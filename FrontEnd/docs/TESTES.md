@@ -2,6 +2,30 @@
 
 Este documento registra a execução atual e sua baseline. Resultados anteriores foram preservados como histórico em [Alterações](ALTERACOES.md).
 
+## Execução atual — 04/12/2026
+
+**Branch/commit:** `main` / `0e050fb8685bcd9597409b3f558c0090ee9058ac`; remotes `origin/main` e `upstream/main` iguais. **Ambiente:** Windows, Node.js 24.22.3, npm 11.19.1, Chromium do Playwright. O working tree estava limpo antes da auditoria.
+
+| Verificação                          | Resultado observado                                                                        | Status                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------- |
+| `npm ci`                             | instalou 486 pacotes e auditou 487; 0 vulnerabilidades                                     | APROVADO                    |
+| ESLint / Prettier / typecheck        | todos passaram no `npm run check:full`                                                     | APROVADO                    |
+| Vitest                               | 419 aprovados, 0 falhas, 0 ignorados em 71 arquivos                                        | APROVADO                    |
+| Cobertura Vitest                     | 94,10% statements; 91,23% branches; 95,25% functions; 96,53% lines                         | APROVADO                    |
+| Build e verificador de bundle        | build de produção passou; 5 testes de bundle passaram; mocks/worker não entraram no bundle | APROVADO                    |
+| Combinações de flags                 | `0/0`, `1/0`, `0/1`, `1/1` e build seguro final `0/0` passaram                             | APROVADO                    |
+| Runner real                          | 7 testes de configuração passaram; nenhum destino real foi iniciado                        | APROVADO (proteções locais) |
+| Smoke HTTP/contratos analíticos      | 15 cenários locais simulados passaram                                                      | APROVADO (simulado)         |
+| Playwright local                     | 35 aprovados, 0 falhas e 7 testes reais ignorados                                          | APROVADO (local)            |
+| Playwright com API real              | não executado: sem listener local, URL, autorização e credenciais descartáveis             | BLOQUEADO                   |
+| `npm audit` / `npm audit --omit=dev` | 0 vulnerabilidades em ambas as consultas após atualização transitiva compatível            | APROVADO                    |
+
+O build principal ficou em **175,50 kB** (56,13 kB gzip). Antes das alterações, o baseline executado nesta auditoria foi 416 testes em 70 arquivos, cobertura de 94,09% / 91,17% / 95,23% / 96,52%, build de 175,39 kB (56,14 kB gzip) e 35 testes locais aprovados com 7 reais ignorados. A cobertura atual aumentou em statements, branches, functions e lines. Os três testes Vitest adicionais cobrem o dia civil de São Paulo e a formatação do `as_of`.
+
+`npm audit` inicial encontrou uma vulnerabilidade crítica em `cross-spawn` e uma alta em `ws`, ambas em dependências de desenvolvimento. `npm audit fix` aplicou apenas atualizações sem breaking change no lockfile; a instalação limpa subsequente e as duas auditorias passaram. O `npm ci` exibiu avisos de scripts opcionais não listados na política local (`esbuild` e `msw`), mas concluiu com exit code 0 e as verificações posteriores passaram.
+
+Os resultados de API real continuam bloqueados. Não há serviço em `localhost:8000`, `VITE_API_URL`, `REAL_API_AUTHORIZED=1` ou credenciais descartáveis. Os 15 smoke tests usam respostas simuladas em HTTP local ao processo e não comprovam persistência, autorização real, CORS, TLS ou isolamento no Backend. `backend/app/main.py` ainda tem `allow_origins=["*"]` com `allow_credentials=True`; veja [Pendências Backend](PENDENCIAS_BACKEND.md#be-03--configurar-cors-e-deploy-https-por-ambiente).
+
 ## Suítes e comandos
 
 | Comando                    | Escopo                                                                                      |

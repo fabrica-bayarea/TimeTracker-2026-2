@@ -2,17 +2,22 @@ import { EmptyState, ErrorNotice, LoadingSkeleton } from '../../../shared/compon
 import { IntegrationNotice } from '../../../shared/components/IntegrationNotice';
 import { api } from '../../../shared/api/api';
 import { useAttendanceData } from '../hooks/useAttendanceData';
-import { formatAttendanceTime, isCurrentDateInTimezone } from '../lib/attendance';
+import {
+  formatAttendanceDateTime,
+  formatAttendanceTime,
+  isCurrentDateInTimezone,
+} from '../lib/attendance';
 
 function UnavailableAttendance() {
   return (
     <section className="card" aria-labelledby="attendance-title">
       <h2 id="attendance-title" className="text-lg font-bold">
-        Entrada e último registro
+        Primeiro e último registro
       </h2>
       <div className="mt-3">
         <IntegrationNotice>
-          Indisponível pelo backend. O resumo de jornada não é inferido da atividade em tempo real.
+          A consulta de registros diários não está habilitada neste ambiente. Esses horários não
+          representam entrada, saída ou uma jornada concluída.
         </IntegrationNotice>
       </div>
     </section>
@@ -35,10 +40,17 @@ function AttendanceContent({ source, demo, date, username, scopeKey, refreshVers
       data-mock-only={demo ? 'true' : undefined}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="attendance-title" className="text-lg font-bold">
-          Entrada e último registro
-        </h2>
-        {data && <p className="text-xs muted">Fuso: {data.timezone}</p>}
+        <div>
+          <h2 id="attendance-title" className="text-lg font-bold">
+            Primeiro e último registro
+          </h2>
+          {data && (
+            <p className="mt-1 text-xs muted">
+              Consultado em {formatAttendanceDateTime(data.as_of, data.timezone)} · Fuso:{' '}
+              {data.timezone}
+            </p>
+          )}
+        </div>
       </div>
       {error && (
         <ErrorNotice className="mt-3" onRetry={refresh}>

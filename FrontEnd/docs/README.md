@@ -1,12 +1,12 @@
 ﻿# Documentação do Frontend
 
-Índice da documentação técnica do TimeTracker Frontend. Esta revisão partiu do commit `99957592f03f816bc0bc0abe0974bb3023de2dfa`, branch `main`, com working tree limpo. O `upstream/main` está em `db4f38331acba911247d7c25bc02898c52f3ce25`, merge do PR #163; o checkout está quatro commits à frente e zero atrás. O pacote Frontend é `1.1.0`.
+Índice da documentação técnica do TimeTracker Frontend. Revisão de 04/12/2026 sobre `main` no commit `0e050fb8685bcd9597409b3f558c0090ee9058ac`; `origin/main` e `upstream/main` apontavam para o mesmo commit. O checkout estava limpo no início da auditoria. O pacote Frontend é `1.1.0`.
 
 ## Estado geral
 
-Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks, seleção de colaboradores, Dashboard, realtime, configurações e exportações estão implementados e passaram pela regressão local. `npm run check:full` passou com 416 testes Vitest em 70 arquivos, cobertura de 94,04% statements, 91,13% branches, 95,23% functions e 96,46% lines; Playwright aprovou 35 testes e ignorou 7 casos opt-in de API real. Consulte [Testes](TESTES.md) para baseline, comandos e limites.
+Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks, seleção de colaboradores, Dashboard, realtime, configurações e exportações estão implementados. A auditoria atual corrigiu a data civil usada pelos filtros, exibiu o instante `as_of` na jornada e atualizou dependências de desenvolvimento vulneráveis. O baseline antes dessas alterações passou com 416 testes Vitest em 70 arquivos; os resultados finais estão em [Testes](TESTES.md) e no [relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md).
 
-Os métodos candidatos de jornada e resumo por Task usam autenticação, validação de resposta e flags independentes, desativadas por padrão. O Backend consultado não declara `/dashboard/attendance` nem `/dashboard/tasks-summary`; a homologação real, CORS e HTTPS aguardam ambiente autorizado. Produtividade e timeline permanecem sem contratos publicados. O PR #163 implementou persistência no novo endpoint de sincronização, mas o Agent consultado continua usando a rota legada. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) e [Pendências](PENDENCIAS_FRONTEND.md) para o estado preciso.
+`GET /dashboard/attendance` e `GET /dashboard/tasks-summary` estão implementados no Backend local e no upstream do commit auditado. O cliente Frontend envia Bearer, valida os contratos e mantém flags independentes; elas seguem desligadas por padrão até homologação real de um ambiente autorizado. A data dos filtros usa `America/Sao_Paulo` e a jornada exibe o `as_of` do servidor. A homologação real está bloqueada pela falta de URL, autorização e contas descartáveis. O Backend ainda permite CORS com origem `*` e credenciais; Backend/DevOps precisam restringir origens antes de homologar entre domínios. Produtividade e timeline seguem sem contratos aprovados. O Agent local ainda não usa `/activities/sync`, então a disponibilidade do resumo por Task depende dos dados efetivamente vinculados. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Pendências](PENDENCIAS_FRONTEND.md) e o [relatório](RELATORIO_HOMOLOGACAO_FRONTEND.md).
 
 ## Índice
 
@@ -19,7 +19,7 @@ Os métodos candidatos de jornada e resumo por Task usam autenticação, valida�
 | [Contratos da API](CONTRATOS_API.md)                 | Endpoints consumidos, payloads, respostas e status               |
 | [Funcionalidades](FUNCIONALIDADES.md)                | Inventário do comportamento visível por módulo                   |
 | [Testes](TESTES.md)                                  | Suítes, comandos, evidências atuais e limites de validação       |
-| [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) | Integrações candidatas, status e validação desta revisão         |
+| [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) | Integração real, flags, estado e limites da homologação          |
 
 ## Convenções de estado
 

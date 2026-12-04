@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatAttendanceTime, isCurrentDateInTimezone } from './attendance';
+import {
+  formatAttendanceDateTime,
+  formatAttendanceTime,
+  isCurrentDateInTimezone,
+} from './attendance';
 
 const timezone = 'America/Sao_Paulo';
 
@@ -10,6 +14,10 @@ describe('attendance date and timestamp formatting', () => {
     expect(formatAttendanceTime(timestamp, 'UTC')).toBe('11:00');
     expect(formatAttendanceTime(timestamp, 'America/New_York')).toBe('06:00');
     expect(formatAttendanceTime(timestamp, 'Europe/Lisbon')).toBe('11:00');
+  });
+
+  it('shows the server as_of instant in the API timezone', () => {
+    expect(formatAttendanceDateTime('2026-11-30T20:00:00Z', timezone)).toBe('30/11/2026, 17:00');
   });
 
   it('applies the Sao Paulo civil-date boundary at the UTC midnight rollover', () => {

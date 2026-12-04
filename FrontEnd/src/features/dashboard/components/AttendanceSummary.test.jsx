@@ -28,9 +28,9 @@ function currentBusinessDate() {
 }
 
 describe('AttendanceSummary', () => {
-  it('mantém a mensagem de indisponibilidade sem consultar a API', () => {
+  it('informa quando a consulta está desabilitada sem consultar a API', () => {
     render(<AttendanceSummary date="2026-10-13" username="" />);
-    expect(screen.getByText(/Indisponível pelo backend/)).toBeInTheDocument();
+    expect(screen.getByText(/não está habilitada neste ambiente/)).toBeInTheDocument();
   });
 
   it('distingue registro de hoje de pessoa sem registro', async () => {
@@ -41,6 +41,8 @@ describe('AttendanceSummary', () => {
     expect(screen.getByText('Sem registro')).toBeInTheDocument();
     expect(screen.getByText('08:15')).toBeInTheDocument();
     expect(screen.getByText('17:42')).toBeInTheDocument();
+    expect(screen.getByText(/Consultado em .* Fuso: America\/Sao_Paulo/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Primeiro e último registro' })).toBeInTheDocument();
   });
 
   it('mantém o erro da fonte visível e permite tentar novamente', async () => {
