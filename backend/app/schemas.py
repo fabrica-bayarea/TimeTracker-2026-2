@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from enum import Enum
 
 from pydantic import (
+    AliasChoices,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -56,9 +57,14 @@ def _clean_identifier(value: str) -> str:
 
 
 class AssociationRequest(BaseModel):
+    # O Agente Desktop envia `code` e `hostname`; os nomes canônicos
+    # (`association_code` e `machine_name`) continuam valendo e aparecem na
+    # documentação
     association_code: str = Field(
+        validation_alias=AliasChoices("association_code", "code"),
         pattern=r"^\d{6}$",
-        description="Código de 6 dígitos exibido no Dashboard do gestor.",
+        description="Código de 6 dígitos exibido no Dashboard do gestor. "
+                    "Também aceito como `code`.",
     )
     username: str = Field(
         min_length=1,
@@ -66,10 +72,32 @@ class AssociationRequest(BaseModel):
         description="Usuário Windows do colaborador.",
     )
     machine_name: str = Field(
+        validation_alias=AliasChoices("machine_name", "hostname"),
         min_length=1,
         max_length=ASSOCIATION_FIELD_MAX,
-        description="Nome da máquina do colaborador.",
+        description="Nome da máquina do colaborador. "
+                    "Também aceito como `hostname`.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_conflicting_aliases(cls, data):
+        # Enviar o nome canônico e o alias com valores diferentes é ambíguo
+        if isinstance(data, dict):
+            for canonical, alias in (
+                ("association_code", "code"),
+                ("machine_name", "hostname"),
+            ):
+                if (
+                    canonical in data
+                    and alias in data
+                    and data[canonical] != data[alias]
+                ):
+                    raise ValueError(
+                        f"`{canonical}` e `{alias}` divergem; envie só um."
+                    )
+
+        return data
 
     @field_validator("username", "machine_name")
     @classmethod
@@ -253,6 +281,18 @@ class TaskResponse(BaseModel):
     collaborators: list[TaskCollaboratorOut]
     created_at: datetime
     updated_at: datetime
+
+
+class AgentTaskOut(BaseModel):
+    """
+    Task como o Agente a vê: sem a lista de colaboradores, para o colaborador
+    não conhecer quem mais está atribuído
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    title: str
+    description: str | None
 
 
 # Categories

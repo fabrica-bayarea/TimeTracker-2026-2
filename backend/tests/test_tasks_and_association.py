@@ -983,3 +983,162 @@ def test_openapi_documenta_401_nas_rotas_protegidas(client):
         assert "401" in operation["responses"], path
 
     assert not schema["/collaborators/associate"]["post"].get("security")
+
+
+# GET /tasks/my-tasks (Agente)
+MY_TASKS = "/tasks/my-tasks"
+
+
+def test_my_tasks_retorna_somente_as_tasks_atribuidas_ao_colaborador(
+    client, db, auth_headers, other_manager, team, other_team
+):
+    mine = _create(client, auth_headers, "Minha", [team["ana"], team["bruno"]])
+    _create(client, auth_headers, "So do Bruno", [team["bruno"]])
+    _create(client, auth_headers, "Sem ninguem")
+    _create(client, other_manager["headers"], "Do outro gestor",
+            [other_team["diego"]])
+
+    response = client.get(MY_TASKS, headers=_agent(team["ana"]))
+
+    assert response.status_code == status.HTTP_200_OK
+    assert [t["id"] for t in response.json()] == [mine["id"]]
+
+
+def test_my_tasks_sem_tasks_atribuidas_retorna_lista_vazia(
+    client, db, auth_headers, team
+):
+    _create(client, auth_headers, "Do Bruno", [team["bruno"]])
+
+    response = client.get(MY_TASKS, headers=_agent(team["ana"]))
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+
+
+def test_my_tasks_nao_expoe_colegas_nem_outros_campos(
+    client, db, auth_headers, team
+):
+    _create(client, auth_headers, "T", [team["ana"], team["bruno"]],
+            description="detalhe")
+
+    (task,) = client.get(MY_TASKS, headers=_agent(team["ana"])).json()
+
+    assert set(task) == {"id", "title", "description"}
+    assert task["title"] == "T"
+    assert task["description"] == "detalhe"
+    assert "bruno" not in str(task)
+
+
+def test_my_tasks_ordena_da_mais_nova_para_a_mais_antiga(
+    client, db, auth_headers, team
+):
+    ids = [
+        _create(client, auth_headers, f"T{n}", [team["ana"]])["id"]
+        for n in range(3)
+    ]
+
+    body = client.get(MY_TASKS, headers=_agent(team["ana"])).json()
+
+    assert [t["id"] for t in body] == ids[::-1]
+
+
+def test_my_tasks_ignora_task_de_gestor_anterior(
+    client, db, auth_headers, other_manager, team
+):
+    _create(client, auth_headers, "Do gestor antigo", [team["ana"]])
+
+    # Colaborador passa para o outro gestor sem perder o vínculo antigo
+    team["ana"].manager_id = other_manager["id"]
+    db.commit()
+
+    kept = _create(client, other_manager["headers"], "Do gestor atual",
+                   [team["ana"]])
+
+    body = client.get(MY_TASKS, headers=_agent(team["ana"])).json()
+
+    assert [t["id"] for t in body] == [kept["id"]]
+
+
+def test_my_tasks_acompanha_edicao_e_exclusao_feitas_pelo_gestor(
+    client, db, auth_headers, team
+):
+    task = _create(client, auth_headers, "T", [team["ana"]])
+    ana = _agent(team["ana"])
+
+    assert len(client.get(MY_TASKS, headers=ana).json()) == 1
+
+    client.put(f"/tasks/{task['id']}", json={"collaborator_ids": []},
+               headers=auth_headers)
+
+    assert client.get(MY_TASKS, headers=ana).json() == []
+
+    client.put(f"/tasks/{task['id']}",
+               json={"collaborator_ids": _ids(team["ana"])},
+               headers=auth_headers)
+    client.delete(f"/tasks/{task['id']}", headers=auth_headers)
+
+    assert client.get(MY_TASKS, headers=ana).json() == []
+
+
+def test_my_tasks_nao_confunde_a_rota_com_task_id(client, db, team):
+    # "my-tasks" não pode ser lido como UUID (422)
+    response = client.get(MY_TASKS, headers=_agent(team["ana"]))
+
+    assert response.status_code != status.HTTP_422_UNPROCESSABLE_CONTENT
+
+
+def test_detalhar_task_por_id_continua_funcionando_para_o_gestor(
+    client, db, auth_headers, team
+):
+    task = _create(client, auth_headers, "T", [team["ana"]])
+
+    assert client.get(
+        f"/tasks/{task['id']}", headers=auth_headers
+    ).status_code == status.HTTP_200_OK
+
+
+@pytest.mark.parametrize("header", [
+    None,
+    "Bearer token-invalido",
+    "Basic abc",
+], ids=["sem-token", "token-invalido", "esquema-errado"])
+def test_my_tasks_sem_credencial_valida_retorna_401(client, db, team, header):
+    headers = {"Authorization": header} if header else {}
+
+    response = client.get(MY_TASKS, headers=headers)
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_my_tasks_com_token_expirado_retorna_401(client, db, team):
+    token = security.create_agent_token(team["ana"].id, timedelta(seconds=-5))
+
+    response = client.get(MY_TASKS, headers=_bearer(token))
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_my_tasks_com_token_de_gestor_retorna_401(
+    client, db, auth_headers, team
+):
+    _create(client, auth_headers, "T", [team["ana"]])
+
+    response = client.get(MY_TASKS, headers=auth_headers)
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+def test_my_tasks_de_colaborador_removido_retorna_401(client, db, team):
+    headers = _agent(team["ana"])
+
+    db.delete(team["ana"])
+    db.commit()
+
+    assert client.get(MY_TASKS, headers=headers).status_code == 401
+
+
+def test_openapi_documenta_my_tasks(client):
+    operation = client.get("/openapi.json").json()["paths"][MY_TASKS]["get"]
+
+    assert {"200", "401"} <= set(operation["responses"])
+    assert operation["security"]

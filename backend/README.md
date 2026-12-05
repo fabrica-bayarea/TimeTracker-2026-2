@@ -53,7 +53,7 @@ app/
     dashboard.py   # GET /dashboard/summary (RF10), /tasks-summary, /attendance e exportações CSV/PDF (RF11)
     categories.py  # categorias e regras de categorização (RF07/RF08)
     config.py      # GET/PUT /config (RF06 - config remota do agente)
-    users.py       # listagem de colaboradores e POST /collaborators/associate (RF-04)
+    users.py       # listagem de colaboradores e POST /collaborators/associate e /associate/ (RF-04)
 seed.py            # popula categorias/regras/config padrão
 tests/             # testes automatizados (pytest)
 ```
@@ -66,6 +66,8 @@ tests/             # testes automatizados (pytest)
 | POST | `/auth/login` | Login do gestor; retorna token JWT | RF-02 |
 | GET | `/auth/me` | Gestor autenticado e seu código de associação (rota protegida) | RF-02, RF-03 |
 | POST | `/collaborators/associate` | Agente associa o colaborador ao gestor pelo código de 6 dígitos e recebe o token do Agente | RF-01, RF-04 |
+| POST | `/associate/` | Mesma associação, na rota e com os campos (`code`, `hostname`) que o Agente usa | RF-01, RF-04 |
+| GET | `/tasks/my-tasks` | Agente lista as tasks atribuídas a ele | RF-07 |
 | POST | `/activities/` | Agente envia leitura da janela ativa | RF01, RF02, RF05 |
 | POST | `/activities/sync` | Agente sincroniza um lote de atividades (autenticado e idempotente) | RF-13, RF-19 |
 | GET | `/activities/realtime` | Painel em tempo real | RF09 |
@@ -130,10 +132,12 @@ POST /collaborators/associate   (sem autenticação)
 → 429 muitas tentativas inválidas da mesma origem (cabeçalho Retry-After)
 ```
 
+O Agente Desktop usa **`POST /associate/`** com `{"code": "048215", "username": "joao", "hostname": "PC-JOAO-01"}`. Ela é a mesma operação de `/collaborators/associate`: mesma lógica, mesmas respostas e **o mesmo limite de tentativas** (as falhas de uma rota contam para a outra). Em ambas, `code` vale como `association_code` e `hostname` como `machine_name`; enviar o nome canônico e o alias com valores diferentes responde 422.
+
 - É **idempotente**: repetir com o mesmo gestor responde 200 com `already_associated: true`, atualiza `machine_name` e emite um novo token.
 - O colaborador é identificado por `username` (único). O token do Agente tem audiência própria (`time-tracker:agent`) e **não** vale como sessão de gestor, nem o contrário.
 - Após 10 tentativas com código inexistente em 15 minutos, a origem recebe 429. O contador é por processo e usa o IP da conexão; atrás de proxy/túnel, configure o proxy para repassar o IP real (ex.: `uvicorn --proxy-headers`).
-- O token do Agente só vale em `POST /activities/` e `POST /activities/sync` (veja "Quem acessa o quê").
+- O token do Agente só vale em `POST /activities/`, `POST /activities/sync` e `GET /tasks/my-tasks` (veja "Quem acessa o quê").
 
 ### Sincronização de atividades (`POST /activities/sync`)
 
@@ -193,6 +197,20 @@ GET /dashboard/attendance?date=2026-11-20[&username=ana]
 - `export/csv` prefixa com `'` textos que começam com `=`, `+`, `-`, `@`, tab ou CR (CSV Formula Injection). `export/pdf` traz o título "Resumo diario por colaborador e categoria".
 - O fuso usa o banco de dados IANA; o pacote `tzdata` está no `requirements.txt` para funcionar também em imagens sem `/usr/share/zoneinfo`.
 
+### Tasks do colaborador (`GET /tasks/my-tasks`)
+
+Exige o token do Agente; sem ele, ou com token de gestor ou expirado, responde **401**. Devolve só as tasks **atribuídas ao colaborador do token** e que pertencem ao gestor atual dele, da mais nova à mais antiga:
+
+```
+GET /tasks/my-tasks
+Authorization: Bearer <token do Agente>
+→ 200 [{"id": "<uuid>", "title": "Revisar PRs", "description": "…" }]
+```
+
+- O item traz só `id`, `title` e `description`: a lista de colaboradores **não** é exposta ao Agente, para o colaborador não ver quem mais está atribuído.
+- Tasks de colegas, de outras equipes ou de um gestor anterior não aparecem; sem tasks atribuídas, a resposta é `[]`.
+- A rota é declarada antes de `GET /tasks/{task_id}`; inverter a ordem faria `my-tasks` ser lido como UUID e responder 422.
+
 ### Protegendo rotas
 
 `get_current_manager` (em `app/security.py`) valida o JWT e devolve o gestor autenticado, ou responde `401`:
@@ -217,9 +235,10 @@ router = APIRouter(
 
 | Rota | Credencial | Observação |
 |---|---|---|
-| `POST /auth/register`, `POST /auth/login`, `POST /collaborators/associate`, `GET /` | nenhuma | Públicas por necessidade (o `associate` tem limite de tentativas). |
+| `POST /auth/register`, `POST /auth/login`, `POST /collaborators/associate`, `POST /associate/`, `GET /` | nenhuma | Públicas por necessidade (o `associate` tem limite de tentativas). |
 | `POST /activities/`, `POST /activities/sync` | **token do Agente** | O registro é gravado no colaborador dono do token; o `username` do corpo é ignorado. |
-| `GET /activities/realtime`, `GET /dashboard/*`, `GET /users/`, `/tasks/*`, `GET /auth/me` | **token do gestor** | Os dados retornados são somente os da equipe do gestor logado. |
+| `GET /tasks/my-tasks` | **token do Agente** | Somente as tasks atribuídas ao colaborador do token. |
+| `GET /activities/realtime`, `GET /dashboard/*`, `GET /users/`, `/tasks/*` (exceto `my-tasks`), `GET /auth/me` | **token do gestor** | Os dados retornados são somente os da equipe do gestor logado. |
 | `/config/*`, `/categories/*` | nenhuma (por enquanto) | Dados globais, ainda abertos; pendente de decisão. |
 
 - Sem `Authorization: Bearer ...` válido, as rotas protegidas respondem **401**.
