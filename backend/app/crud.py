@@ -294,6 +294,33 @@ def list_tasks(db: Session, manager_id: uuid.UUID) -> list[models.Task]:
     )
 
 
+def list_tasks_for_collaborator(
+        db: Session,
+        user: models.User,
+) -> list[models.Task]:
+    """
+    Tasks atribuídas ao colaborador e que pertencem ao gestor atual dele,
+    da mais nova à mais antiga. Tasks de colegas, de outras equipes ou de um
+    gestor anterior não entram
+    """
+    if user.manager_id is None:
+        return []
+
+    return (
+        db.query(models.Task)
+          .join(
+              models.task_assignments,
+              models.task_assignments.c.task_id == models.Task.id,
+          )
+          .filter(
+              models.task_assignments.c.user_id == user.id,
+              models.Task.manager_id == user.manager_id,
+          )
+          .order_by(models.Task.created_at.desc(), models.Task.id.desc())
+          .all()
+    )
+
+
 def get_task(
         db: Session,
         manager_id: uuid.UUID,
