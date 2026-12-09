@@ -166,6 +166,21 @@ Authorization: Bearer <token do Agente>
 - `duration_seconds` é calculado a partir de `started_at`/`ended_at`; `captured_at` recebe `ended_at`, então o painel em tempo real e o sumário diário já enxergam os registros sincronizados.
 - Bancos existentes recebem as colunas `task_id`, `scope`, `started_at`, `ended_at` e o índice único na inicialização (`schema_upgrades`). Linhas antigas ficam com `NULL` e não colidem no índice.
 
+### Leituras avulsas, tempo real e fuso de negócio
+
+- **`POST /activities/` é idempotente.** A chave do reenvio é *colaborador (do token) + máquina + processo + `captured_at`*. Repetir a mesma leitura (ex.: a resposta se perdeu e o Agente reenviou) responde **200** com o registro já gravado, sem duplicá-lo nem somar a duração de novo; a primeira gravação prevalece. Uma leitura nova responde 201. Sem `captured_at` o servidor usa o horário de recebimento e não há como reconhecer reenvio. No banco, o índice único `uq_activity_capture` garante isso (vale só para leituras avulsas, não para as de `/activities/sync`).
+- **Banco existente com leituras duplicadas:** o índice não é criado, nada é apagado e a API registra um aviso no log; as duplicatas precisam ser revisadas por quem administra o banco. Depois disso, reiniciar a API cria o índice.
+- **Relógio do Agente:** `captured_at` (e o `ended_at` de `/activities/sync`) até **300 s** à frente do servidor é aceito; além disso responde **422** e nada é gravado. Horário sem fuso vale como UTC. O tempo real nunca devolve idade negativa e ignora leituras antigas muito no futuro.
+- **`GET /activities/realtime`** devolve **no máximo uma entrada por colaborador**: a leitura mais recente; em empate de `captured_at` (ou com duas máquinas do mesmo colaborador) vale a de maior `id`. Inatividade e falta de comunicação são estados diferentes:
+
+| `status` | Quando |
+| --- | --- |
+| `online` | A última leitura é recente e o colaborador não está inativo |
+| `ausente` | O Agente comunica, mas reportou inatividade (`is_idle`) ou a última leitura passou de 5 min |
+| `offline` | Nenhuma leitura há mais de 15 min (falta de comunicação; prevalece sobre `is_idle`) |
+
+- **Dia de negócio:** `GET /dashboard/summary` e as exportações CSV/PDF contam o dia civil de `America/Sao_Paulo` (00:00 a 23:59:59.999999 no fuso, convertido para UTC na consulta), e não o dia UTC. Para outro fuso, defina `BUSINESS_TIMEZONE` com um nome IANA (ex.: `Europe/Lisbon`); um valor inválido impede a API de iniciar, com mensagem clara.
+
 ### Dashboard: tasks e jornada diária
 
 Ambas exigem o token do gestor e só consideram colaboradores e tasks da equipe dele. O **dia** é o dia civil de `America/Sao_Paulo` (campo `timezone` da resposta), não o dia UTC. Um `username` ou `task_id` que não seja do gestor devolve lista vazia, não 404.

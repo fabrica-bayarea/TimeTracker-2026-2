@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from .. import schemas, crud, models, security
@@ -21,16 +21,30 @@ UNAUTHORIZED_RESPONSE = {
     description=(
         "Exige o token do Agente (`POST /collaborators/associate`). O "
         "registro é gravado no colaborador dono do token; o `username` do "
-        "corpo é ignorado. Token de gestor não é aceito."
+        "corpo é ignorado. Token de gestor não é aceito. É idempotente: "
+        "reenviar a mesma leitura (mesma máquina, processo e `captured_at`) "
+        "responde 200 com o registro já gravado, sem duplicá-lo nem somar a "
+        "duração de novo; a primeira gravação prevalece."
     ),
-    responses=UNAUTHORIZED_RESPONSE,
+    responses={
+        **UNAUTHORIZED_RESPONSE,
+        status.HTTP_200_OK: {
+            "description": "Leitura já gravada (reenvio); nada foi alterado."
+        },
+    },
 )
 def receive_activity(
     log: schemas.ActivityLogCreate,
+    response: Response,
     user: models.User = Depends(security.get_current_agent),
     db: Session = Depends(get_db),
 ):
-    return crud.create_activity_log(db, log, user)
+    db_log, created = crud.create_activity_log(db, log, user)
+
+    if not created:
+        response.status_code = status.HTTP_200_OK
+
+    return db_log
 
 
 @router.post(

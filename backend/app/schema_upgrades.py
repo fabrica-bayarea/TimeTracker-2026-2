@@ -9,11 +9,15 @@ novas a tabelas antigas. Enquanto o projeto não usar migrações versionadas
 Cada ajuste é idempotente e roda a cada inicialização
 """
 
+import logging
+
 from sqlalchemy import DateTime, Uuid, inspect, text
 from sqlalchemy.engine import Engine
 
-from .models import ACTIVITY_DEDUP_INDEX
+from .models import ACTIVITY_CAPTURE_INDEX, ACTIVITY_DEDUP_INDEX
 from .utils import generate_association_code
+
+logger = logging.getLogger(__name__)
 
 
 def _add_users_manager_id(engine: Engine) -> None:
@@ -151,9 +155,59 @@ def _add_activity_logs_sync_columns(engine: Engine) -> None:
         ))
 
 
+def _add_activity_logs_capture_index(engine: Engine) -> None:
+    """
+    Índice único que impede gravar duas vezes a mesma leitura reenviada pelo
+    Agente. Se o banco já tiver leituras duplicadas, o índice NÃO é criado
+    (nada é apagado) e fica um aviso: a deduplicação na aplicação continua
+    valendo para as novas leituras, e as duplicatas antigas precisam ser
+    revisadas por quem administra o banco
+    """
+    inspector = inspect(engine)
+
+    if "activity_logs" not in inspector.get_table_names():
+        return
+
+    needed = {"user_id", "hostname", "process_name", "captured_at",
+              "started_at"}
+
+    if not needed <= {c["name"] for c in inspector.get_columns("activity_logs")}:
+        return
+
+    if ACTIVITY_CAPTURE_INDEX in {
+        i["name"] for i in inspector.get_indexes("activity_logs")
+    }:
+        return
+
+    with engine.begin() as conn:
+        duplicated = conn.execute(text(
+            "SELECT COUNT(*) FROM ("
+            "SELECT 1 FROM activity_logs WHERE started_at IS NULL "
+            "GROUP BY user_id, hostname, process_name, captured_at "
+            "HAVING COUNT(*) > 1) AS d"
+        )).scalar()
+
+        if duplicated:
+            logger.warning(
+                "Índice %s não criado: %d leituras de activity_logs estão "
+                "duplicadas (mesmo colaborador, máquina, processo e "
+                "captured_at). Remova as duplicatas e reinicie a API.",
+                ACTIVITY_CAPTURE_INDEX, duplicated,
+            )
+
+            return
+
+        conn.execute(text(
+            f"CREATE UNIQUE INDEX IF NOT EXISTS {ACTIVITY_CAPTURE_INDEX} "
+            "ON activity_logs (user_id, hostname, process_name, captured_at) "
+            "WHERE started_at IS NULL"
+        ))
+
+
 def apply_schema_upgrades(engine: Engine) -> None:
     """Chame depois de `Base.metadata.create_all`"""
     _add_users_manager_id(engine)
     _add_users_machine_name(engine)
     _add_managers_association_code(engine)
     _add_activity_logs_sync_columns(engine)
+    _add_activity_logs_capture_index(engine)
