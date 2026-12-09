@@ -6,6 +6,7 @@ from fastapi import status
 from sqlalchemy import func, select
 
 from app import models, security
+from app.utils import DASHBOARD_TZ
 
 from .conftest import MANAGER_PASSWORD
 
@@ -665,7 +666,8 @@ def _usernames(response) -> set[str]:
 
 @pytest.fixture()
 def today():
-    return datetime.now(timezone.utc).date()
+    # O resumo diário conta o dia do fuso de negócio, não o dia UTC
+    return datetime.now(DASHBOARD_TZ).date()
 
 
 @pytest.fixture()

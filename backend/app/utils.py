@@ -4,7 +4,7 @@ from pathlib import Path
 from os import getenv
 
 from dotenv import load_dotenv
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -24,19 +24,43 @@ def generate_association_code() -> str:
     return f"{code:0{ASSOCIATION_CODE_LENGTH}d}"
 
 
-# Fuso em que o Dashboard conta o "dia" (início/fim do expediente)
-DASHBOARD_TIMEZONE = "America/Sao_Paulo"
-DASHBOARD_TZ = ZoneInfo(DASHBOARD_TIMEZONE)
+DEFAULT_BUSINESS_TIMEZONE = "America/Sao_Paulo"
+
+# Diferença de relógio aceita entre o Agente e o servidor: um horário de
+# captura até este tanto no futuro ainda é aceito
+MAX_CLOCK_SKEW_SECONDS = 300
 
 
-def local_day_bounds_utc(day: date) -> tuple[datetime, datetime]:
+def resolve_business_timezone(name: str | None) -> ZoneInfo:
+    """Fuso IANA de `name` (padrão: America/Sao_Paulo); ValueError se inválido"""
+    name = (name or "").strip() or DEFAULT_BUSINESS_TIMEZONE
+
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError) as error:
+        raise ValueError(
+            f"BUSINESS_TIMEZONE inválido: {name!r}. "
+            "Use um nome IANA, como America/Sao_Paulo."
+        ) from error
+
+
+# Fuso em que o Dashboard conta o "dia" (início/fim do expediente). Pode ser
+# trocado com a variável de ambiente BUSINESS_TIMEZONE
+DASHBOARD_TZ = resolve_business_timezone(getenv("BUSINESS_TIMEZONE"))
+DASHBOARD_TIMEZONE = DASHBOARD_TZ.key
+
+
+def local_day_bounds_utc(
+        day: date,
+        tz: ZoneInfo | None = None,
+) -> tuple[datetime, datetime]:
     """
-    Intervalo [início, fim) do dia civil de `day` no fuso do Dashboard,
-    convertido para UTC (como os `captured_at` são gravados)
+    Intervalo [início, fim) do dia civil de `day` no fuso do Dashboard (ou em
+    `tz`), convertido para UTC (como os `captured_at` são gravados)
     """
-    start = datetime.combine(day, time.min, tzinfo=DASHBOARD_TZ)
-    end = datetime.combine(day + timedelta(days=1), time.min,
-                           tzinfo=DASHBOARD_TZ)
+    tz = tz or DASHBOARD_TZ
+    start = datetime.combine(day, time.min, tzinfo=tz)
+    end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=tz)
 
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
 

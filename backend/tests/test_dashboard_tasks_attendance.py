@@ -1,5 +1,6 @@
 import csv
 import io
+import itertools
 import re
 import uuid
 import zlib
@@ -85,11 +86,16 @@ def other_team(db, other_manager):
     return {n: _user(db, n, other_manager["id"]) for n in ("diego", "elisa")}
 
 
+# Uma leitura repetida (mesmo colaborador, máquina, processo e horário) é
+# recusada pelo banco; cada chamada de `_log` usa uma máquina diferente
+_hosts = itertools.count(1)
+
+
 def _log(db, user, at=NOON, duration=60, task=None, scope=None,
          process="code.exe", category=None):
     row = models.ActivityLog(
         user_id=user.id,
-        hostname="PC",
+        hostname=f"PC-{next(_hosts)}",
         process_name=process,
         duration_seconds=duration,
         captured_at=at,
