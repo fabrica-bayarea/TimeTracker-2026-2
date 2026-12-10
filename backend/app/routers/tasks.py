@@ -82,6 +82,26 @@ def list_tasks(
     return crud.list_tasks(db, manager.id)
 
 
+# Declarada antes de `/{task_id}`: senão "my-tasks" seria lido como UUID
+# e a chamada falharia com 422
+@router.get(
+    "/my-tasks",
+    response_model=list[schemas.AgentTaskOut],
+    summary="Lista as tasks atribuídas ao colaborador",
+    description=(
+        "Exige o token do Agente. Retorna somente as tasks atribuídas ao "
+        "colaborador do token e pertencentes ao gestor dele, da mais nova à "
+        "mais antiga. Tokens de gestor são recusados com 401."
+    ),
+    responses=UNAUTHORIZED_RESPONSE,
+)
+def list_my_tasks(
+    user: models.User = Depends(security.get_current_agent),
+    db: Session = Depends(get_db),
+):
+    return crud.list_tasks_for_collaborator(db, user)
+
+
 @router.get(
     "/{task_id}",
     response_model=schemas.TaskResponse,

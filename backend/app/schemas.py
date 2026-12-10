@@ -1,8 +1,9 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 
 from pydantic import (
+    AliasChoices,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -13,6 +14,7 @@ from pydantic import (
 )
 
 from .security import MAX_PASSWORD_BYTES
+from .utils import MAX_CLOCK_SKEW_SECONDS
 
 # pass = alias
 
@@ -56,9 +58,14 @@ def _clean_identifier(value: str) -> str:
 
 
 class AssociationRequest(BaseModel):
+    # O Agente Desktop envia `code` e `hostname`; os nomes canônicos
+    # (`association_code` e `machine_name`) continuam valendo e aparecem na
+    # documentação
     association_code: str = Field(
+        validation_alias=AliasChoices("association_code", "code"),
         pattern=r"^\d{6}$",
-        description="Código de 6 dígitos exibido no Dashboard do gestor.",
+        description="Código de 6 dígitos exibido no Dashboard do gestor. "
+                    "Também aceito como `code`.",
     )
     username: str = Field(
         min_length=1,
@@ -66,10 +73,32 @@ class AssociationRequest(BaseModel):
         description="Usuário Windows do colaborador.",
     )
     machine_name: str = Field(
+        validation_alias=AliasChoices("machine_name", "hostname"),
         min_length=1,
         max_length=ASSOCIATION_FIELD_MAX,
-        description="Nome da máquina do colaborador.",
+        description="Nome da máquina do colaborador. "
+                    "Também aceito como `hostname`.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_conflicting_aliases(cls, data):
+        # Enviar o nome canônico e o alias com valores diferentes é ambíguo
+        if isinstance(data, dict):
+            for canonical, alias in (
+                ("association_code", "code"),
+                ("machine_name", "hostname"),
+            ):
+                if (
+                    canonical in data
+                    and alias in data
+                    and data[canonical] != data[alias]
+                ):
+                    raise ValueError(
+                        f"`{canonical}` e `{alias}` divergem; envie só um."
+                    )
+
+        return data
 
     @field_validator("username", "machine_name")
     @classmethod
@@ -255,6 +284,18 @@ class TaskResponse(BaseModel):
     updated_at: datetime
 
 
+class AgentTaskOut(BaseModel):
+    """
+    Task como o Agente a vê: sem a lista de colaboradores, para o colaborador
+    não conhecer quem mais está atribuído
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    title: str
+    description: str | None
+
+
 # Categories
 class CategoryBase(BaseModel):
     name: str
@@ -293,6 +334,28 @@ class CategorizationRuleOut(CategorizationRuleBase):
 
 
 # Activity Logs
+def _not_in_the_future(value: datetime) -> datetime:
+    """
+    Devolve `value` em UTC (horário sem fuso vale como UTC) e recusa o que
+    estiver no futuro além da tolerância de diferença de relógio
+    """
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+
+    value = value.astimezone(timezone.utc)
+    limit = datetime.now(timezone.utc) + timedelta(
+        seconds=MAX_CLOCK_SKEW_SECONDS
+    )
+
+    if value > limit:
+        raise ValueError(
+            "Horário no futuro: o máximo aceito é "
+            f"{MAX_CLOCK_SKEW_SECONDS} s à frente do relógio do servidor."
+        )
+
+    return value
+
+
 class ActivityLogCreate(BaseModel):
     """
     Payload enviado pelo agente desktop a cada leitura da janela ativa
@@ -320,7 +383,25 @@ class ActivityLogCreate(BaseModel):
             "sem task (`task_id` nulo na resposta)."
         ),
     )
-    captured_at: datetime | None = None
+    captured_at: datetime | None = Field(
+        None,
+        description=(
+            "Instante da leitura (sem fuso vale como UTC). É também a chave "
+            "de reenvio: repetir a mesma leitura (mesma máquina, processo e "
+            "`captured_at`) devolve o registro já gravado, sem duplicá-lo. "
+            "Sem este campo o servidor usa o horário de recebimento e não há "
+            "como reconhecer um reenvio. Horários mais de "
+            f"{MAX_CLOCK_SKEW_SECONDS} s no futuro são recusados (422)."
+        ),
+    )
+
+    @field_validator("captured_at")
+    @classmethod
+    def captured_at_is_not_in_the_future(
+        cls,
+        value: datetime | None
+    ) -> datetime | None:
+        return None if value is None else _not_in_the_future(value)
 
 
 class ActivityLogOut(BaseModel):
@@ -408,6 +489,12 @@ class ActivitySyncItem(BaseModel):
         # de deduplicação
         return value.astimezone(timezone.utc)
 
+    @field_validator("ended_at")
+    @classmethod
+    def ended_at_is_not_in_the_future(cls, value: datetime) -> datetime:
+        # `captured_at` do registro sincronizado é o `ended_at`
+        return _not_in_the_future(value)
+
     @model_validator(mode="after")
     def window_is_ordered(self) -> "ActivitySyncItem":
         if self.ended_at < self.started_at:
@@ -464,15 +551,37 @@ class ActivitySyncResponse(BaseModel):
 
 
 # Dashboard / Real-Time
+class RealtimeStatus(str, Enum):
+    online = "online"
+    ausente = "ausente"
+    offline = "offline"
+
+
 class RealtimeEntry(BaseModel):
+    """Última leitura de um colaborador. Há no máximo uma por colaborador"""
+
     username: str
     hostname: str
     process_name: str
     window_title: str | None
     category: str | None
-    is_idle: bool
-    seconds_since_last_activity: int
-    status: str  # "online" | "ausente"
+    is_idle: bool = Field(
+        description=(
+            "O Agente reportou inatividade (sem mouse/teclado) na última "
+            "leitura. Não indica falta de comunicação."
+        ),
+    )
+    seconds_since_last_activity: int = Field(
+        ge=0,
+        description="Segundos desde a última leitura (nunca negativo).",
+    )
+    status: RealtimeStatus = Field(
+        description=(
+            "`offline`: sem leitura há mais tempo que o limite de falta de "
+            "comunicação. `ausente`: comunicando, mas inativo (`is_idle`) ou "
+            "sem leitura recente. `online`: comunicando e ativo."
+        ),
+    )
 
 
 class CategorySummary(BaseModel):

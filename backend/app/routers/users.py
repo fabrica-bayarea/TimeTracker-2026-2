@@ -11,6 +11,21 @@ router = APIRouter(prefix="/users", tags=["Usuários"])
 collaborators_router = APIRouter(
     prefix="/collaborators", tags=["Associação do colaborador"]
 )
+# Rota que o Agente Desktop chama (`POST /associate/`): mesma lógica e mesmo
+# limite de tentativas de `POST /collaborators/associate`
+associate_router = APIRouter(tags=["Associação do colaborador"])
+
+ASSOCIATE_RESPONSES = {
+    status.HTTP_404_NOT_FOUND: {
+        "description": "Código de associação inválido."
+    },
+    status.HTTP_409_CONFLICT: {
+        "description": "Colaborador já associado a outro gestor."
+    },
+    status.HTTP_429_TOO_MANY_REQUESTS: {
+        "description": "Tentativas inválidas demais; aguarde (Retry-After)."
+    },
+}
 
 
 @router.get(
@@ -34,6 +49,17 @@ def list_users(
     return crud.list_users(db, manager.id)
 
 
+@associate_router.post(
+    "/associate/",
+    response_model=schemas.AssociationOut,
+    summary="Associa o colaborador ao gestor (rota do Agente Desktop)",
+    description=(
+        "Equivale a `POST /collaborators/associate` e compartilha o limite "
+        "de tentativas inválidas com ela. Aceita `code` e `hostname` no "
+        "lugar de `association_code` e `machine_name`."
+    ),
+    responses=ASSOCIATE_RESPONSES,
+)
 @collaborators_router.post(
     "/associate",
     response_model=schemas.AssociationOut,
@@ -46,17 +72,7 @@ def list_users(
         "apenas revalida o acesso e emite um novo token. Código inválido "
         "não persiste vínculo nem emite token."
     ),
-    responses={
-        status.HTTP_404_NOT_FOUND: {
-            "description": "Código de associação inválido."
-        },
-        status.HTTP_409_CONFLICT: {
-            "description": "Colaborador já associado a outro gestor."
-        },
-        status.HTTP_429_TOO_MANY_REQUESTS: {
-            "description": "Tentativas inválidas demais; aguarde (Retry-After)."
-        },
-    },
+    responses=ASSOCIATE_RESPONSES,
 )
 def associate_collaborator(
     payload: schemas.AssociationRequest,

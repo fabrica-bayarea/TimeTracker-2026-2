@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -23,6 +24,9 @@ from .utils import MAX_IDLE_SECONDS
 
 # Nome do índice único usado na deduplicação (também criado em schema_upgrades)
 ACTIVITY_DEDUP_INDEX = "uq_activity_dedup"
+# Reenvio de uma leitura de `POST /activities/`: só vale para linhas sem
+# `started_at`, ou seja, as que não vêm de `/activities/sync`
+ACTIVITY_CAPTURE_INDEX = "uq_activity_capture"
 
 
 class MatchField(str, enum.Enum):
@@ -198,6 +202,10 @@ class ActivityLog(Base):
         # gera linhas novas. Linhas sem `started_at` (NULL) nunca colidem
         Index(ACTIVITY_DEDUP_INDEX, "user_id", "hostname", "process_name",
               "started_at", unique=True),
+        Index(ACTIVITY_CAPTURE_INDEX, "user_id", "hostname", "process_name",
+              "captured_at", unique=True,
+              sqlite_where=text("started_at IS NULL"),
+              postgresql_where=text("started_at IS NULL")),
     )
 
 

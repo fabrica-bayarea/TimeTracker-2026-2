@@ -53,7 +53,7 @@ app/
     dashboard.py   # GET /dashboard/summary (RF10), /tasks-summary, /attendance e exportações CSV/PDF (RF11)
     categories.py  # categorias e regras de categorização (RF07/RF08)
     config.py      # GET/PUT /config (RF06 - config remota do agente)
-    users.py       # listagem de colaboradores e POST /collaborators/associate (RF-04)
+    users.py       # listagem de colaboradores e POST /collaborators/associate e /associate/ (RF-04)
 seed.py            # popula categorias/regras/config padrão
 tests/             # testes automatizados (pytest)
 ```
@@ -66,6 +66,8 @@ tests/             # testes automatizados (pytest)
 | POST | `/auth/login` | Login do gestor; retorna token JWT | RF-02 |
 | GET | `/auth/me` | Gestor autenticado e seu código de associação (rota protegida) | RF-02, RF-03 |
 | POST | `/collaborators/associate` | Agente associa o colaborador ao gestor pelo código de 6 dígitos e recebe o token do Agente | RF-01, RF-04 |
+| POST | `/associate/` | Mesma associação, na rota e com os campos (`code`, `hostname`) que o Agente usa | RF-01, RF-04 |
+| GET | `/tasks/my-tasks` | Agente lista as tasks atribuídas a ele | RF-07 |
 | POST | `/activities/` | Agente envia leitura da janela ativa | RF01, RF02, RF05 |
 | POST | `/activities/sync` | Agente sincroniza um lote de atividades (autenticado e idempotente) | RF-13, RF-19 |
 | GET | `/activities/realtime` | Painel em tempo real | RF09 |
@@ -130,10 +132,12 @@ POST /collaborators/associate   (sem autenticação)
 → 429 muitas tentativas inválidas da mesma origem (cabeçalho Retry-After)
 ```
 
+O Agente Desktop usa **`POST /associate/`** com `{"code": "048215", "username": "joao", "hostname": "PC-JOAO-01"}`. Ela é a mesma operação de `/collaborators/associate`: mesma lógica, mesmas respostas e **o mesmo limite de tentativas** (as falhas de uma rota contam para a outra). Em ambas, `code` vale como `association_code` e `hostname` como `machine_name`; enviar o nome canônico e o alias com valores diferentes responde 422.
+
 - É **idempotente**: repetir com o mesmo gestor responde 200 com `already_associated: true`, atualiza `machine_name` e emite um novo token.
 - O colaborador é identificado por `username` (único). O token do Agente tem audiência própria (`time-tracker:agent`) e **não** vale como sessão de gestor, nem o contrário.
 - Após 10 tentativas com código inexistente em 15 minutos, a origem recebe 429. O contador é por processo e usa o IP da conexão; atrás de proxy/túnel, configure o proxy para repassar o IP real (ex.: `uvicorn --proxy-headers`).
-- O token do Agente só vale em `POST /activities/` e `POST /activities/sync` (veja "Quem acessa o quê").
+- O token do Agente só vale em `POST /activities/`, `POST /activities/sync` e `GET /tasks/my-tasks` (veja "Quem acessa o quê").
 
 ### Sincronização de atividades (`POST /activities/sync`)
 
@@ -161,6 +165,21 @@ Authorization: Bearer <token do Agente>
 - **Task:** `task_id` é opcional, mas se informado precisa ser de uma task do gestor do colaborador. Registros com task inexistente ou de outro gestor voltam em `rejected` (`task_not_found`) e não são gravados; o restante do lote é processado.
 - `duration_seconds` é calculado a partir de `started_at`/`ended_at`; `captured_at` recebe `ended_at`, então o painel em tempo real e o sumário diário já enxergam os registros sincronizados.
 - Bancos existentes recebem as colunas `task_id`, `scope`, `started_at`, `ended_at` e o índice único na inicialização (`schema_upgrades`). Linhas antigas ficam com `NULL` e não colidem no índice.
+
+### Leituras avulsas, tempo real e fuso de negócio
+
+- **`POST /activities/` é idempotente.** A chave do reenvio é *colaborador (do token) + máquina + processo + `captured_at`*. Repetir a mesma leitura (ex.: a resposta se perdeu e o Agente reenviou) responde **200** com o registro já gravado, sem duplicá-lo nem somar a duração de novo; a primeira gravação prevalece. Uma leitura nova responde 201. Sem `captured_at` o servidor usa o horário de recebimento e não há como reconhecer reenvio. No banco, o índice único `uq_activity_capture` garante isso (vale só para leituras avulsas, não para as de `/activities/sync`).
+- **Banco existente com leituras duplicadas:** o índice não é criado, nada é apagado e a API registra um aviso no log; as duplicatas precisam ser revisadas por quem administra o banco. Depois disso, reiniciar a API cria o índice.
+- **Relógio do Agente:** `captured_at` (e o `ended_at` de `/activities/sync`) até **300 s** à frente do servidor é aceito; além disso responde **422** e nada é gravado. Horário sem fuso vale como UTC. O tempo real nunca devolve idade negativa e ignora leituras antigas muito no futuro.
+- **`GET /activities/realtime`** devolve **no máximo uma entrada por colaborador**: a leitura mais recente; em empate de `captured_at` (ou com duas máquinas do mesmo colaborador) vale a de maior `id`. Inatividade e falta de comunicação são estados diferentes:
+
+| `status` | Quando |
+| --- | --- |
+| `online` | A última leitura é recente e o colaborador não está inativo |
+| `ausente` | O Agente comunica, mas reportou inatividade (`is_idle`) ou a última leitura passou de 5 min |
+| `offline` | Nenhuma leitura há mais de 15 min (falta de comunicação; prevalece sobre `is_idle`) |
+
+- **Dia de negócio:** `GET /dashboard/summary` e as exportações CSV/PDF contam o dia civil de `America/Sao_Paulo` (00:00 a 23:59:59.999999 no fuso, convertido para UTC na consulta), e não o dia UTC. Para outro fuso, defina `BUSINESS_TIMEZONE` com um nome IANA (ex.: `Europe/Lisbon`); um valor inválido impede a API de iniciar, com mensagem clara.
 
 ### Dashboard: tasks e jornada diária
 
@@ -193,6 +212,20 @@ GET /dashboard/attendance?date=2026-11-20[&username=ana]
 - `export/csv` prefixa com `'` textos que começam com `=`, `+`, `-`, `@`, tab ou CR (CSV Formula Injection). `export/pdf` traz o título "Resumo diario por colaborador e categoria".
 - O fuso usa o banco de dados IANA; o pacote `tzdata` está no `requirements.txt` para funcionar também em imagens sem `/usr/share/zoneinfo`.
 
+### Tasks do colaborador (`GET /tasks/my-tasks`)
+
+Exige o token do Agente; sem ele, ou com token de gestor ou expirado, responde **401**. Devolve só as tasks **atribuídas ao colaborador do token** e que pertencem ao gestor atual dele, da mais nova à mais antiga:
+
+```
+GET /tasks/my-tasks
+Authorization: Bearer <token do Agente>
+→ 200 [{"id": "<uuid>", "title": "Revisar PRs", "description": "…" }]
+```
+
+- O item traz só `id`, `title` e `description`: a lista de colaboradores **não** é exposta ao Agente, para o colaborador não ver quem mais está atribuído.
+- Tasks de colegas, de outras equipes ou de um gestor anterior não aparecem; sem tasks atribuídas, a resposta é `[]`.
+- A rota é declarada antes de `GET /tasks/{task_id}`; inverter a ordem faria `my-tasks` ser lido como UUID e responder 422.
+
 ### Protegendo rotas
 
 `get_current_manager` (em `app/security.py`) valida o JWT e devolve o gestor autenticado, ou responde `401`:
@@ -217,9 +250,10 @@ router = APIRouter(
 
 | Rota | Credencial | Observação |
 |---|---|---|
-| `POST /auth/register`, `POST /auth/login`, `POST /collaborators/associate`, `GET /` | nenhuma | Públicas por necessidade (o `associate` tem limite de tentativas). |
+| `POST /auth/register`, `POST /auth/login`, `POST /collaborators/associate`, `POST /associate/`, `GET /` | nenhuma | Públicas por necessidade (o `associate` tem limite de tentativas). |
 | `POST /activities/`, `POST /activities/sync` | **token do Agente** | O registro é gravado no colaborador dono do token; o `username` do corpo é ignorado. |
-| `GET /activities/realtime`, `GET /dashboard/*`, `GET /users/`, `/tasks/*`, `GET /auth/me` | **token do gestor** | Os dados retornados são somente os da equipe do gestor logado. |
+| `GET /tasks/my-tasks` | **token do Agente** | Somente as tasks atribuídas ao colaborador do token. |
+| `GET /activities/realtime`, `GET /dashboard/*`, `GET /users/`, `/tasks/*` (exceto `my-tasks`), `GET /auth/me` | **token do gestor** | Os dados retornados são somente os da equipe do gestor logado. |
 | `/config/*`, `/categories/*` | nenhuma (por enquanto) | Dados globais, ainda abertos; pendente de decisão. |
 
 - Sem `Authorization: Bearer ...` válido, as rotas protegidas respondem **401**.

@@ -9,6 +9,7 @@ from . import models, schemas, security
 from .utils import (
     DASHBOARD_TIMEZONE,
     DASHBOARD_TZ,
+    MAX_CLOCK_SKEW_SECONDS,
     MAX_IDLE_SECONDS,
     generate_association_code,
     local_day_bounds_utc,
@@ -294,6 +295,33 @@ def list_tasks(db: Session, manager_id: uuid.UUID) -> list[models.Task]:
     )
 
 
+def list_tasks_for_collaborator(
+        db: Session,
+        user: models.User,
+) -> list[models.Task]:
+    """
+    Tasks atribuídas ao colaborador e que pertencem ao gestor atual dele,
+    da mais nova à mais antiga. Tasks de colegas, de outras equipes ou de um
+    gestor anterior não entram
+    """
+    if user.manager_id is None:
+        return []
+
+    return (
+        db.query(models.Task)
+          .join(
+              models.task_assignments,
+              models.task_assignments.c.task_id == models.Task.id,
+          )
+          .filter(
+              models.task_assignments.c.user_id == user.id,
+              models.Task.manager_id == user.manager_id,
+          )
+          .order_by(models.Task.created_at.desc(), models.Task.id.desc())
+          .all()
+    )
+
+
 def get_task(
         db: Session,
         manager_id: uuid.UUID,
@@ -525,15 +553,49 @@ def _assigned_task_id(
     return task_id if assigned else None
 
 
+def _find_capture(
+        db: Session,
+        user_id: uuid.UUID,
+        hostname: str,
+        process_name: str,
+        captured_at: datetime,
+) -> models.ActivityLog | None:
+    """Leitura de `POST /activities/` já gravada com esta chave de reenvio"""
+    return (
+        db.query(models.ActivityLog)
+          .filter(
+              models.ActivityLog.user_id == user_id,
+              models.ActivityLog.hostname == hostname,
+              models.ActivityLog.process_name == process_name,
+              models.ActivityLog.captured_at == captured_at,
+              models.ActivityLog.started_at.is_(None),
+          )
+          .first()
+    )
+
+
 def create_activity_log(
         db: Session,
         log: schemas.ActivityLogCreate,
         user: models.User,
-) -> models.ActivityLog:
+) -> tuple[models.ActivityLog, bool]:
     """
     Grava a leitura no colaborador autenticado (`user`, vindo do token do
     Agente). O `username` do payload é ignorado de propósito
+
+    É idempotente: o reenvio da mesma leitura (mesma máquina, processo e
+    `captured_at`) devolve o registro já gravado, e o primeiro prevalece,
+    sem somar a duração de novo. Devolve `(registro, criado)`. Sem
+    `captured_at` não há como reconhecer um reenvio e a leitura é sempre nova
     """
+    key = (user.id, log.hostname, log.process_name, log.captured_at)
+
+    if log.captured_at is not None:
+        existing = _find_capture(db, *key)
+
+        if existing is not None:
+            return existing, False
+
     category_id = categorize(db, log.process_name, log.window_title)
 
     db_log = models.ActivityLog(
@@ -549,10 +611,25 @@ def create_activity_log(
     )
 
     db.add(db_log)
-    db.commit()
+
+    try:
+        db.commit()
+    except IntegrityError:
+        # Outro reenvio da mesma leitura gravou entre a consulta e o commit
+        db.rollback()
+
+        existing = (
+            _find_capture(db, *key) if log.captured_at is not None else None
+        )
+
+        if existing is None:
+            raise
+
+        return existing, False
+
     db.refresh(db_log)
 
-    return db_log
+    return db_log, True
 
 
 class ActivitySyncConflictError(Exception):
@@ -723,61 +800,75 @@ def sync_activity_logs(
 
 
 # Realtime View
+def _realtime_status(
+        seconds_since: int,
+        is_idle: bool,
+) -> schemas.RealtimeStatus:
+    """
+    Falta de comunicação e inatividade são coisas diferentes:
+    - offline: nenhuma leitura há mais de OFFLINE_AFTER_SECONDS;
+    - ausente: o Agente comunica, mas reportou inatividade (`is_idle`) ou a
+      última leitura passou de IDLE_AFTER_SECONDS;
+    - online: o Agente comunica e o colaborador está ativo
+    """
+    if seconds_since > OFFLINE_AFTER_SECONDS:
+        return schemas.RealtimeStatus.offline
+
+    if is_idle or seconds_since > IDLE_AFTER_SECONDS:
+        return schemas.RealtimeStatus.ausente
+
+    return schemas.RealtimeStatus.online
+
+
 def get_realtime_view(
         db: Session,
         manager_id: uuid.UUID
 ) -> list[schemas.RealtimeEntry]:
-    display_cutoff = (
-        datetime.now(timezone.utc)
-        - timedelta(hours=REALTIME_DISPLAY_WINDOW_HOURS)
-    )
-    
-    # Última atividade de cada usuário (subquery pelo maior captured_at)
-    latest_ids = (
+    now = datetime.now(timezone.utc)
+    display_cutoff = now - timedelta(hours=REALTIME_DISPLAY_WINDOW_HOURS)
+    # Leituras além da tolerância de relógio no futuro (gravadas antes dessa
+    # validação existir) não valem como "última atividade"
+    future_limit = now + timedelta(seconds=MAX_CLOCK_SKEW_SECONDS)
+
+    # Uma leitura por colaborador: a mais recente por `captured_at`, e em
+    # caso de empate (ou de duas máquinas do mesmo colaborador) a de maior id
+    ranked = (
         db.query(
-            models.ActivityLog.user_id,
-            func.max(models.ActivityLog.captured_at).label("last_captured_at"),
+            models.ActivityLog.id.label("log_id"),
+            func.row_number().over(
+                partition_by=models.ActivityLog.user_id,
+                order_by=(
+                    models.ActivityLog.captured_at.desc(),
+                    models.ActivityLog.id.desc(),
+                ),
+            ).label("position"),
         )
         .join(models.User, models.User.id == models.ActivityLog.user_id)
         .filter(models.User.manager_id == manager_id)
         .filter(models.ActivityLog.captured_at >= display_cutoff)
-        .group_by(models.ActivityLog.user_id)
+        .filter(models.ActivityLog.captured_at <= future_limit)
         .subquery()
     )
 
     rows = (
         db.query(models.ActivityLog, models.User, models.Category)
-        .join(latest_ids, and_(
-            models.ActivityLog.user_id == latest_ids.c.user_id,
-            models.ActivityLog.captured_at == latest_ids.c.last_captured_at,
-        ))
+        .join(ranked, ranked.c.log_id == models.ActivityLog.id)
         .join(models.User, models.User.id == models.ActivityLog.user_id)
-        .outerjoin(models.Category, 
+        .outerjoin(models.Category,
                    models.Category.id == models.ActivityLog.category_id)
-        .filter(models.User.manager_id == manager_id)
+        .filter(ranked.c.position == 1)
+        .order_by(models.User.username)
         .all()
     )
-
-    now = datetime.now(timezone.utc)
 
     result = []
 
     for log, user, category in rows:
-        captured_at = log.captured_at
-
-        # SQLite (usado nos testes) devolve datetimes sem fuso; o Postgres,
-        # com fuso. Em ambos os casos o valor está em UTC
-        if captured_at.tzinfo is None:
-            captured_at = captured_at.replace(tzinfo=timezone.utc)
-
-        seconds_since = int((now - captured_at).total_seconds())
-
-        if log.is_idle or seconds_since > OFFLINE_AFTER_SECONDS:
-            status = "offline"
-        elif seconds_since > IDLE_AFTER_SECONDS:
-            status = "ausente"
-        else:
-            status = "online"
+        # Nunca negativo: um relógio do Agente levemente adiantado não pode
+        # gerar idade negativa
+        seconds_since = max(
+            0, int((now - _as_utc(log.captured_at)).total_seconds())
+        )
 
         result.append(
             schemas.RealtimeEntry(
@@ -788,7 +879,7 @@ def get_realtime_view(
                 category=category.name if category else None,
                 is_idle=log.is_idle,
                 seconds_since_last_activity=seconds_since,
-                status=status,
+                status=_realtime_status(seconds_since, log.is_idle),
             )
         )
 
@@ -802,6 +893,9 @@ def get_daily_summary(
         *,
         manager_id: uuid.UUID,
 ) -> schemas.DailySummaryResponse:
+    # O dia é o dia civil do fuso de negócio, não o dia UTC
+    day_start, day_end = local_day_bounds_utc(target_date)
+
     query = (
         db.query(
             models.User.username,
@@ -815,7 +909,8 @@ def get_daily_summary(
               models.Category,
               models.Category.id == models.ActivityLog.category_id
           )
-          .filter(func.date(models.ActivityLog.captured_at) == target_date)
+          .filter(models.ActivityLog.captured_at >= day_start)
+          .filter(models.ActivityLog.captured_at < day_end)
           .filter(models.User.manager_id == manager_id)
     )
 

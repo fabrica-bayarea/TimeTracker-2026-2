@@ -407,3 +407,169 @@ def test_migracao_adiciona_machine_name_preservando_dados(tmp_path):
         assert row.one() == ("joao", None)
 
     engine.dispose()
+
+
+# Rota e campos do Agente Desktop (`POST /associate/`)
+AGENT_URL = "/associate/"
+
+
+def _agent_payload(code, username="joao", hostname="PC-JOAO-01") -> dict:
+    # Exatamente o que o Agente envia (snake_case: code, username, hostname)
+    return {"code": code, "username": username, "hostname": hostname}
+
+
+def test_agente_associa_pela_rota_e_campos_que_ele_usa(client, db, manager):
+    response = client.post(AGENT_URL, json=_agent_payload(manager["code"]))
+
+    assert response.status_code == status.HTTP_200_OK
+
+    body = response.json()
+    user = db.query(models.User).one()
+
+    assert body["access_token"]
+    assert body["already_associated"] is False
+    assert (user.username, user.machine_name) == ("joao", "PC-JOAO-01")
+    assert str(user.manager_id) == manager["id"]
+
+
+def test_token_da_rota_do_agente_funciona_ponta_a_ponta(
+    client, db, manager
+):
+    token = client.post(
+        AGENT_URL, json=_agent_payload(manager["code"])
+    ).json()["access_token"]
+
+    response = client.get(
+        "/tasks/my-tasks", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == []
+
+
+def test_rota_do_agente_e_a_original_dao_o_mesmo_resultado(
+    client, db, manager
+):
+    via_agent = client.post(AGENT_URL, json=_agent_payload(manager["code"]))
+    via_original = client.post(URL, json=_payload(manager["code"]))
+
+    assert via_agent.status_code == via_original.status_code == 200
+    assert via_original.json()["already_associated"] is True
+    assert via_agent.json()["collaborator_id"] == (
+        via_original.json()["collaborator_id"]
+    )
+    assert db.query(models.User).count() == 1
+
+
+@pytest.mark.parametrize("url", [URL, AGENT_URL])
+@pytest.mark.parametrize("make", [
+    lambda c: {"association_code": c, "username": "joao",
+               "machine_name": "PC"},
+    lambda c: {"code": c, "username": "joao", "hostname": "PC"},
+    lambda c: {"association_code": c, "username": "joao", "hostname": "PC"},
+    lambda c: {"code": c, "username": "joao", "machine_name": "PC"},
+    lambda c: {"association_code": c, "code": c, "username": "joao",
+               "machine_name": "PC", "hostname": "PC"},
+], ids=["canonico", "agente", "codigo-canonico", "maquina-canonica", "ambos"])
+def test_as_duas_rotas_aceitam_nomes_canonicos_e_alias(
+    client, db, manager, url, make
+):
+    response = client.post(url, json=make(manager["code"]))
+
+    assert response.status_code == status.HTTP_200_OK
+    assert db.query(models.User).one().machine_name == "PC"
+
+
+@pytest.mark.parametrize("body", [
+    {"association_code": "000001", "code": "000002", "username": "joao",
+     "machine_name": "PC"},
+    {"code": "000001", "username": "joao", "machine_name": "PC-A",
+     "hostname": "PC-B"},
+], ids=["codigo-divergente", "maquina-divergente"])
+def test_nome_canonico_e_alias_divergentes_retornam_422(
+    client, db, manager, body
+):
+    response = client.post(AGENT_URL, json=body)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert db.query(models.User).count() == 0
+
+
+@pytest.mark.parametrize("body", [
+    {"code": "12345", "username": "joao", "hostname": "PC"},
+    {"code": "abcdef", "username": "joao", "hostname": "PC"},
+    {"username": "joao", "hostname": "PC"},
+    {"code": "123456", "hostname": "PC"},
+    {"code": "123456", "username": "joao"},
+    {"code": "123456", "username": "joao", "hostname": "   "},
+], ids=["curto", "nao-numerico", "sem-codigo", "sem-usuario", "sem-maquina",
+        "maquina-em-branco"])
+def test_payload_invalido_na_rota_do_agente_retorna_422(client, db, body):
+    response = client.post(AGENT_URL, json=body)
+
+    assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    assert db.query(models.User).count() == 0
+
+
+def test_codigo_invalido_na_rota_do_agente_retorna_404_sem_persistir(
+    client, db, manager
+):
+    response = client.post(
+        AGENT_URL, json=_agent_payload(_wrong_code(db))
+    )
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert "access_token" not in response.text
+    assert db.query(models.User).count() == 0
+
+
+def test_colaborador_de_outro_gestor_retorna_409_na_rota_do_agente(
+    client, db, manager
+):
+    other = _register(client, "outro@example.com")
+    other_code = _code_of(db, "outro@example.com")
+
+    client.post(AGENT_URL, json=_agent_payload(manager["code"]))
+
+    response = client.post(AGENT_URL, json=_agent_payload(other_code))
+
+    assert other["id"] != manager["id"]
+    assert response.status_code == status.HTTP_409_CONFLICT
+
+
+def test_as_duas_rotas_compartilham_o_limite_de_tentativas(
+    client, db, manager
+):
+    bad = _wrong_code(db)
+    limit = association_limiter.max_failures
+
+    # Metade das falhas por cada rota: o orçamento é um só
+    for n in range(limit):
+        url, body = (
+            (AGENT_URL, _agent_payload(bad)) if n % 2
+            else (URL, _payload(bad))
+        )
+
+        assert client.post(url, json=body).status_code == 404
+
+    for url, body in ((AGENT_URL, _agent_payload(manager["code"])),
+                      (URL, _payload(manager["code"]))):
+        blocked = client.post(url, json=body)
+
+        assert blocked.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert int(blocked.headers["Retry-After"]) >= 1
+
+    assert db.query(models.User).count() == 0
+
+
+def test_openapi_mantem_os_nomes_canonicos_e_documenta_a_rota_do_agente(
+    client,
+):
+    spec = client.get("/openapi.json").json()
+    props = spec["components"]["schemas"]["AssociationRequest"]["properties"]
+
+    assert {"association_code", "username", "machine_name"} <= set(props)
+    assert not {"code", "hostname"} & set(props)
+    assert {"200", "404", "409", "422", "429"} <= set(
+        spec["paths"][AGENT_URL]["post"]["responses"]
+    )
