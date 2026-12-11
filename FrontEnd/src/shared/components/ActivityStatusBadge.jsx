@@ -8,16 +8,19 @@ const colors = {
   unavailable: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
 };
 
-export function ActivityStatusBadge({ person, available = true }) {
+export function ActivityStatusBadge({ person, available = true, stale = false }) {
   const status = available ? person.status : 'unavailable';
+  const label = formatActivityStatus(person, available);
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold ${colors[status] || colors.unavailable}`}
+      aria-label={stale ? `${label}. Dados de atividade desatualizados.` : undefined}
     >
       <span aria-hidden="true" className="text-[9px]">
         ●
       </span>
-      {formatActivityStatus(person, available)}
+      {label}
+      {stale && <span aria-hidden="true">· desatualizado</span>}
     </span>
   );
 }

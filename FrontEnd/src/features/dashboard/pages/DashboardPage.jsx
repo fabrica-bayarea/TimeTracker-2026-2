@@ -122,8 +122,9 @@ export function DashboardPage({
         users={users}
         usersAvailable={availability.users}
         tasks={taskAnalytics.tasks}
-        analyticsEnabled={analyticsEnabled}
         tasksAvailable={taskAnalytics.tasksAvailable}
+        summaryAvailable={taskAnalytics.summaryAvailable}
+        summaryMode={taskAnalytics.summaryMode}
         tasksLoading={taskAnalytics.tasksLoading}
         tasksError={taskAnalytics.tasksError}
         taskId={taskId}

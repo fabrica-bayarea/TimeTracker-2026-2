@@ -2,7 +2,27 @@
 
 Este documento registra a execução atual e sua baseline. Resultados anteriores foram preservados como histórico em [Alterações](ALTERACOES.md).
 
-## Execução atual — 10/12/2026
+## Execução atual — correções residuais, 10/12/2026
+
+**Branch/commit:** `main` / inicial e final `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`; sem commit criado. **Ambiente:** Windows, Node.js 24.22.3, npm 11.19.1, Chromium do Playwright. Checkout estava limpo antes das alterações. `npm ci` instalou 486 pacotes, auditou 487 e encontrou 0 vulnerabilidades; lockfile não foi alterado.
+
+| Verificação                               | Baseline executado antes das edições               | Resultado pós-correções                                             | Status                                    |
+| ----------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------- |
+| ESLint, Prettier e typecheck              | passaram                                           | passaram                                                            | APROVADO                                  |
+| Vitest                                    | 438 testes em 72 arquivos                          | 466 aprovados em 72 arquivos; 0 falhas/ignorados                    | APROVADO (+28)                            |
+| Statements / branches / functions / lines | 93,70% / 91,04% / 94,98% / 96,27%                  | 93,53% / 91,10% / 94,78% / 96,19%                                   | APROVADO; thresholds existentes cumpridos |
+| Build de produção e bundle                | principal 177,08 kB / 56,60 kB gzip                | principal 178,42 kB / 56,95 kB gzip; verificador de produção passou | APROVADO                                  |
+| Combinações de flags                      | resultados históricos não reutilizados como atuais | `0/0`, `1/0`, `0/1`, `1/1` passaram; build seguro `0/0` restaurado  | APROVADO                                  |
+| Testes independentes                      | runner 7; smoke HTTP 15                            | runner 7; smoke HTTP 15; bundle 6                                   | APROVADO (simulado local)                 |
+| Playwright local                          | 37 aprovados, 7 testes reais ignorados             | 38 aprovados, 7 testes reais ignorados; 45 cenários                 | APROVADO (local)                          |
+| `npm audit` / `npm audit --omit=dev`      | 0 / 0 vulnerabilidades                             | 0 / 0 vulnerabilidades                                              | APROVADO                                  |
+| E2E com API real                          | sem ambiente autorizado                            | 7 cenários ignorados sem acesso a API                               | BLOQUEADO por ambiente                    |
+
+`npm run test` e `npm run test:coverage` passaram com 466 testes. A cobertura variou -0,17 p.p. em statements, +0,06 p.p. em branches, -0,20 p.p. em functions e -0,08 p.p. em lines; os thresholds não foram reduzidos. `npm run test:e2e` executou 38 cenários locais e ignorou os 7 reais. Um E2E separado com `VITE_BUSINESS_TIMEZONE=Pacific/Auckland` e navegador em UTC também passou. A matriz de builds foi executada com os nomes reais `VITE_ENABLE_TASK_ANALYTICS` e `VITE_ENABLE_ATTENDANCE`; o build final `0/0` foi restaurado. Nenhuma API real foi chamada.
+
+`npm ci` emitiu avisos de depreciação transitiva e de scripts opcionais de `esbuild`/`msw` não aprovados pela política local; a instalação terminou com código 0. Nenhuma dependência ou lockfile foi atualizada. Homologação externa aguarda API autorizada, URL, ambiente descartável, credenciais e condições de CORS/HTTPS.
+
+## Registro da rodada anterior — 10/12/2026 (histórico)
 
 **Branch/commit inicial:** `main` / `688c03fcc36ae850269c273b4ead4d27a33ea30f`; checkout limpo antes da auditoria. **Ambiente:** Windows, Node.js 24.22.3, npm 11.19.1, Chromium do Playwright. `npm ci` terminou com código 0, lockfile inalterado e 0 vulnerabilidades.
 

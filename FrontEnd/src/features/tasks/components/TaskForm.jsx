@@ -81,6 +81,7 @@ export function TaskForm({
   function updateDraft(update) {
     setDraft((current) => ({ ...current, ...update }));
     setDirty(true);
+    onDirtyChange(true);
     setValidationError(null);
   }
 

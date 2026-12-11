@@ -5,6 +5,7 @@ import { formatProcessOption } from '../../../shared/lib/processFilter';
 export function CollaboratorCard({
   person,
   realtimeAvailable,
+  realtimeFresh = true,
   processOptions = [],
   lastReadObservedAt = null,
   now,
@@ -19,7 +20,11 @@ export function CollaboratorCard({
         <dd>{person.department || '—'}</dd>
         <dt className="muted">Estado da atividade</dt>
         <dd>
-          <ActivityStatusBadge person={person} available={realtimeAvailable} />
+          <ActivityStatusBadge
+            person={person}
+            available={realtimeAvailable}
+            stale={realtimeAvailable && !realtimeFresh}
+          />
         </dd>
         <dt className="muted">Aplicação</dt>
         <dd>{formatProcessOption(person.realtime?.process_name, processOptions) || '—'}</dd>

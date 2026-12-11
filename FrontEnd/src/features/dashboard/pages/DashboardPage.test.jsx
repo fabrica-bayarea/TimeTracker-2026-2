@@ -47,6 +47,54 @@ describe('DashboardPage', () => {
     await screen.findByText(/Lista de Tasks indisponivel/);
   });
 
+  it('preserves a Task filter through catalog failure and recovery, then clears a removed Task', async () => {
+    const task = {
+      id: '6e7b94da-5651-46a0-bf28-fcb8f4f14c04',
+      title: 'Relatório mensal',
+    };
+    const devApi = {
+      tasks: vi
+        .fn()
+        .mockResolvedValueOnce([task])
+        .mockRejectedValueOnce(new Error('catálogo offline'))
+        .mockResolvedValueOnce([task])
+        .mockResolvedValueOnce([]),
+      taskSummary: vi.fn(async (date) => ({ date, timezone: 'America/Sao_Paulo', tasks: [] })),
+    };
+    useDashboardData.mockReturnValue({
+      data: fullData,
+      loading: false,
+      refreshing: false,
+      error: null,
+      updatedAt: null,
+      refresh: vi.fn(),
+    });
+    render(<DashboardPage devApi={devApi} />);
+
+    const filter = screen.getByLabelText(/Task \(resumo por Task\)/);
+    await waitFor(() => expect(filter).toBeEnabled());
+    expect(screen.getByText(/resumo simulado por Task/)).toBeInTheDocument();
+    fireEvent.change(filter, { target: { value: task.id } });
+    expect(filter).toHaveValue(task.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(filter).toBeDisabled());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Task selecionada (mantida)' }),
+      ).toBeInTheDocument(),
+    );
+    expect(filter).toHaveValue(task.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(filter).toBeEnabled());
+    expect(filter).toHaveValue(task.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(filter).toHaveValue(''));
+    expect(screen.getByText(/A Task selecionada não está mais disponível/)).toBeInTheDocument();
+  });
+
   it('exibe o estado pendente do código para o gestor autenticado sem afetar os indicadores', async () => {
     useDashboardData.mockReturnValue({ data: fullData, loading: false, refresh: vi.fn() });
     render(<DashboardPage manager={{ id: 'manager-1' }} associationClient={{}} />);

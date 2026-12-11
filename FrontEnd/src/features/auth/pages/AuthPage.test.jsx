@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ManagerSessionProvider } from '../../../shared/auth/ManagerSession';
@@ -13,10 +13,14 @@ const manager = {
 };
 
 function renderAuthPage(mode, client) {
-  return render(
+  return render(authTree(mode, client));
+}
+
+function authTree(mode, client) {
+  return (
     <ManagerSessionProvider client={client}>
       <AuthPage mode={mode} />
-    </ManagerSessionProvider>,
+    </ManagerSessionProvider>
   );
 }
 
@@ -67,10 +71,13 @@ describe('AuthPage', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'O cadastro não inicia uma sessão automaticamente',
     );
-    expect(client.registerManager).toHaveBeenCalledWith({
-      email: 'gestor@empresa.com',
-      password: 'SenhaSegura123!',
-    });
+    expect(client.registerManager).toHaveBeenCalledWith(
+      {
+        email: 'gestor@empresa.com',
+        password: 'SenhaSegura123!',
+      },
+      expect.any(AbortSignal),
+    );
     expect(client.loginManager).not.toHaveBeenCalled();
     expect(sessionStorage.getItem(MANAGER_ACCESS_TOKEN_KEY)).toBeNull();
     expect(screen.getByRole('link', { name: 'Ir para entrar' })).toHaveAttribute('href', '#/login');
@@ -167,5 +174,69 @@ describe('AuthPage', () => {
 
     resolveLogin({ access_token: token, token_type: 'bearer', expires_in: 3600 });
     await waitFor(() => expect(sessionStorage.getItem(MANAGER_ACCESS_TOKEN_KEY)).toBe(token));
+  });
+
+  it('cancels a pending login when navigating to registration and ignores its late response', async () => {
+    let resolveLogin;
+    let loginSignal;
+    const client = {
+      registerManager: vi.fn(),
+      loginManager: vi.fn((_credentials, signal) => {
+        loginSignal = signal;
+        return new Promise((resolve) => {
+          resolveLogin = resolve;
+        });
+      }),
+      getCurrentManager: vi.fn().mockResolvedValue(manager),
+    };
+    const { rerender } = render(authTree('login', client));
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'gestor@empresa.com' } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'SenhaSegura123!' } });
+    fireEvent.submit(screen.getByLabelText('Senha').closest('form'));
+    await waitFor(() => expect(loginSignal).toBeInstanceOf(AbortSignal));
+
+    rerender(authTree('cadastro', client));
+    expect(loginSignal.aborted).toBe(true);
+    await act(async () => {
+      resolveLogin({ access_token: token, token_type: 'bearer', expires_in: 3600 });
+      await Promise.resolve();
+    });
+
+    expect(client.getCurrentManager).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(MANAGER_ACCESS_TOKEN_KEY)).toBeNull();
+    expect(window.location.hash).not.toBe('#/painel');
+    expect(screen.getByRole('heading', { name: 'Criar conta' })).toBeInTheDocument();
+  });
+
+  it('cancels a pending registration when navigating back to login', async () => {
+    let resolveRegistration;
+    let registrationSignal;
+    const client = {
+      registerManager: vi.fn((_credentials, signal) => {
+        registrationSignal = signal;
+        return new Promise((resolve) => {
+          resolveRegistration = resolve;
+        });
+      }),
+      loginManager: vi.fn(),
+      getCurrentManager: vi.fn(),
+    };
+    const { rerender } = render(authTree('cadastro', client));
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'gestor@empresa.com' } });
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'SenhaSegura123!' } });
+    fireEvent.submit(screen.getByLabelText('Senha').closest('form'));
+    await waitFor(() => expect(registrationSignal).toBeInstanceOf(AbortSignal));
+
+    rerender(authTree('login', client));
+    expect(registrationSignal.aborted).toBe(true);
+    await act(async () => {
+      resolveRegistration(manager);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole('heading', { name: 'Entrar no Dashboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem(MANAGER_ACCESS_TOKEN_KEY)).toBeNull();
+    expect(client.loginManager).not.toHaveBeenCalled();
   });
 });

@@ -5,8 +5,9 @@ import { EmptyState, ErrorNotice, LoadingSkeleton } from '../../../shared/compon
 import { useCollaboratorsData } from '../hooks/useCollaboratorsData';
 import { CollaboratorsTable } from '../components/CollaboratorsTable';
 import { CollaboratorFilters } from '../components/CollaboratorFilters';
+import { resolveLocalTimezone } from '../../../shared/lib/date';
 import { getRealtimeProcessOptions } from '../../../shared/lib/processFilter';
-import { formatQueryUpdatedAt } from '../../../shared/lib/relativeTime';
+import { formatElapsedSince, formatQueryUpdatedAt } from '../../../shared/lib/relativeTime';
 import { filterCollaborators } from '../lib/agentFilters';
 
 export function CollaboratorsPage() {
@@ -19,41 +20,46 @@ export function CollaboratorsPage() {
     refresh,
     refreshState,
     lastUpdatedAt,
+    usersFresh,
     realtimeObservedAt,
+    realtimeFresh,
   } = useCollaboratorsData();
   const [filters, setFilters] = useState({ query: '', status: '', process: '', sort: 'name' });
   const [now, setNow] = useState(() => performance.now());
-  const realtimeAvailable = Boolean(realtime);
+  const realtimeAvailable = realtime !== null;
+  const localTimezone = resolveLocalTimezone();
   const processOptions = useMemo(() => getRealtimeProcessOptions(people), [people]);
   const visiblePeople = useMemo(
     () => filterCollaborators(people, { ...filters, realtimeAvailable }),
     [people, filters, realtimeAvailable],
   );
   const hasFilters = Boolean(filters.query || filters.status || filters.process);
-  const hasLastRead = people.some((person) =>
-    Number.isFinite(person?.realtime?.seconds_since_last_activity),
-  );
   const canClearFilters = hasFilters || filters.sort !== 'name';
-  const updatedAtLabel = formatQueryUpdatedAt(lastUpdatedAt);
+  const updatedAtLabel = formatQueryUpdatedAt(lastUpdatedAt, localTimezone);
+  const staleSources = [
+    users && !usersFresh ? 'lista de usuários desatualizada' : null,
+    realtimeAvailable && !realtimeFresh ? 'atividade desatualizada' : null,
+  ].filter(Boolean);
   const queryStatus =
     refreshState === 'loading'
       ? lastUpdatedAt
-        ? `Atualizando a consulta. Última resposta válida recebida em ${updatedAtLabel} (horário de Brasília).`
+        ? `Atualizando a consulta. Última resposta válida recebida em ${updatedAtLabel} (horário local da consulta: ${localTimezone}).`
         : 'Consultando a API…'
       : refreshState === 'complete'
-        ? `Última atualização da consulta: ${updatedAtLabel} (horário de Brasília).`
+        ? `Última atualização da consulta: ${updatedAtLabel} (horário local da consulta: ${localTimezone}).`
         : refreshState === 'partial'
-          ? `Resposta parcial da consulta recebida em ${updatedAtLabel} (horário de Brasília); consulte o aviso de erro.`
+          ? `Resposta parcial da consulta recebida em ${updatedAtLabel} (horário local da consulta: ${localTimezone}); ${staleSources.length ? `dados preservados: ${staleSources.join(' e ')}.` : 'consulte o aviso de erro.'}`
           : lastUpdatedAt
-            ? `Falha na atualização atual. Última resposta válida recebida em ${updatedAtLabel} (horário de Brasília).`
+            ? `Falha na atualização atual. Última resposta válida recebida em ${updatedAtLabel} (horário local da consulta: ${localTimezone}); ${staleSources.length ? `dados preservados: ${staleSources.join(' e ')}.` : ''}`
             : 'Falha na consulta; nenhuma resposta válida foi recebida.';
 
   useEffect(() => {
-    if (!realtimeAvailable || !hasLastRead) return undefined;
+    if (!Number.isFinite(realtimeObservedAt)) return undefined;
 
+    setNow(performance.now());
     const interval = setInterval(() => setNow(performance.now()), 60_000);
     return () => clearInterval(interval);
-  }, [hasLastRead, realtimeAvailable]);
+  }, [realtimeObservedAt]);
 
   function updateFilter(name, value) {
     setFilters((current) => ({ ...current, [name]: value }));
@@ -81,6 +87,11 @@ export function CollaboratorsPage() {
         aria-live="polite"
       >
         {queryStatus}
+        {realtimeAvailable && Number.isFinite(realtimeObservedAt) && (
+          <span className="block">
+            Última resposta realtime válida recebida {formatElapsedSince(realtimeObservedAt, now)}.
+          </span>
+        )}
       </p>
       <IntegrationNotice>
         `GET /users/` e `GET /activities/realtime` exigem o token do gestor e retornam somente a
@@ -126,6 +137,7 @@ export function CollaboratorsPage() {
           <CollaboratorsTable
             people={visiblePeople}
             realtimeAvailable={realtimeAvailable}
+            realtimeFresh={realtimeFresh}
             processOptions={processOptions}
             lastReadObservedAt={realtimeObservedAt}
             now={now}

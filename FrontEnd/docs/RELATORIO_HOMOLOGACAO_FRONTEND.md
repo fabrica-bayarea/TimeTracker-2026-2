@@ -1,8 +1,35 @@
 # Relatório de homologação do Frontend — TimeTracker 2026.2
 
-**Auditoria atual:** 10/12/2026. **Branch/commit inicial:** `main` / `688c03fcc36ae850269c273b4ead4d27a33ea30f`. **Pacote:** `timetracker-dashboard@1.1.0`. Checkout limpo no início.
+**Rodada residual atual:** 10/12/2026. **Branch/commit auditado:** `main` / `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`. **Pacote:** `timetracker-dashboard@1.1.0`. Checkout limpo no início; commit não criado.
 
-## Relatório final — 10/12/2026 (A–S)
+## Relatório residual — 10/12/2026
+
+### Resumo e escopo
+
+As pendências locais de autenticação, proteção de rascunhos de Tasks, disponibilidade do filtro Task, atualidade dos dados realtime e fuso horário foram corrigidas. A validação simulada/local passou. A homologação externa permanece bloqueada; não se afirma aprovação integral da integração real. Escritas ficaram em `FrontEnd/`; Backend, Agent, requisitos, workflows e arquivos da raiz não foram alterados. Nenhuma dependência foi atualizada e não houve commit, push, merge, criação de PR ou fechamento de issue.
+
+### Evidências e resultado
+
+- Baseline antes das edições desta rodada: 438 testes Vitest em 72 arquivos, cobertura 93,70% / 91,04% / 94,98% / 96,27% e 37 E2E locais, com 7 casos reais ignorados. Não foram tratados como resultado pós-correção.
+- Após as correções: 466 testes Vitest em 72 arquivos; cobertura 93,53% statements, 91,10% branches, 94,78% functions e 96,19% lines. Os thresholds existentes passaram e não foram reduzidos.
+- Playwright local: 38 aprovados e 7 casos de API real ignorados. Um E2E adicional com `VITE_BUSINESS_TIMEZONE=Pacific/Auckland` e navegador em UTC passou.
+- As quatro builds com `VITE_ENABLE_TASK_ANALYTICS`/`VITE_ENABLE_ATTENDANCE` `0/0`, `1/0`, `0/1`, `1/1` passaram; o build seguro `0/0` foi restaurado. Os verificadores de bundle passaram.
+- `npm audit` e `npm audit --omit=dev`: 0 vulnerabilidades. `npm ci` instalou 486 pacotes, auditou 487, não alterou lockfile/dependências e concluiu com código 0.
+- Homologação real: bloqueada por falta de API/URL autorizada e ambiente descartável comprovados, credenciais autorizadas, e requisitos externos de CORS/HTTPS. Os 7 casos reais foram ignorados sem chamadas reais.
+
+### Restrições e pendências externas
+
+O cancelamento local de cadastro não desfaz uma criação que já tenha sido processada pelo servidor. CORS, HTTPS/infraestrutura, autorização do Settings no Backend, timeout de inatividade, envio de atividades vinculadas pelo Agent, produtividade por Task, timeline, jornada individual, horas extras, relatórios completos e PWA permanecem fora desta correção residual. Referências #157 e #141 continuam documentadas e não foram fechadas.
+
+### PR sugerido
+
+**Título:** `Corrige pendências residuais de autenticação, filtros e dados temporais`
+
+**Descrição:** Corrige cancelamento e respostas tardias de login/cadastro; mantém rascunhos de Tasks consistentes após falha de exclusão e prioriza logout/expiração; habilita o filtro Task conforme a disponibilidade analítica; identifica dados realtime preservados como desatualizados; centraliza horários de consulta e timezone nos testes E2E. Validação local aprovada; homologação real segue bloqueada por precondições externas. Referências #157 e #141; sem fechamento automático de issues.
+
+## Relatório anterior — 10/12/2026 (histórico)
+
+### Relatório final anterior (A–S, registro histórico)
 
 ### A. Resumo executivo
 

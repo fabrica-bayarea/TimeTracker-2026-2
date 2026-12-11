@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isValidTimezone, resolveBusinessTimezone, todayIso } from './date';
+import { isValidTimezone, resolveBusinessTimezone, resolveLocalTimezone, todayIso } from './date';
 
 describe('todayIso', () => {
   afterEach(() => {
@@ -31,5 +31,10 @@ describe('todayIso', () => {
     expect(isValidTimezone('Not/A_Timezone')).toBe(false);
     expect(resolveBusinessTimezone('  ')).toBe('America/Sao_Paulo');
     expect(() => resolveBusinessTimezone('Not/A_Timezone')).toThrow(/fuso IANA válido/);
+  });
+
+  it('resolve o fuso local do navegador separadamente do fuso de negócio', () => {
+    expect(resolveLocalTimezone()).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(resolveBusinessTimezone('Pacific/Auckland')).toBe('Pacific/Auckland');
   });
 });

@@ -10,6 +10,11 @@ export function isValidTimezone(timezone) {
   }
 }
 
+export function resolveLocalTimezone() {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return isValidTimezone(timezone) ? timezone : 'UTC';
+}
+
 export function resolveBusinessTimezone(configured = import.meta.env?.VITE_BUSINESS_TIMEZONE) {
   const timezone =
     typeof configured === 'string' && configured.trim()

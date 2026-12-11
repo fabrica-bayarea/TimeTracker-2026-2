@@ -12,7 +12,10 @@ export function useCollaboratorsData() {
     error: null,
     refreshState: 'loading',
     lastUpdatedAt: null,
+    usersObservedAt: null,
+    usersFresh: false,
     realtimeObservedAt: null,
+    realtimeFresh: false,
   });
   const active = useRef(null);
   const sequence = useRef(0);
@@ -63,7 +66,14 @@ export function useCollaboratorsData() {
                 ? 'partial'
                 : 'failed',
           lastUpdatedAt: receivedAt.length ? Math.max(...receivedAt) : previous.lastUpdatedAt,
-          realtimeObservedAt: realtime.status === 'fulfilled' ? realtime.value.observedAt : null,
+          usersObservedAt:
+            users.status === 'fulfilled' ? users.value.observedAt : previous.usersObservedAt,
+          usersFresh: users.status === 'fulfilled',
+          realtimeObservedAt:
+            realtime.status === 'fulfilled'
+              ? realtime.value.observedAt
+              : previous.realtimeObservedAt,
+          realtimeFresh: realtime.status === 'fulfilled',
         }));
       })
       .finally(() => {

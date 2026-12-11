@@ -1,3 +1,5 @@
+import { resolveBusinessTimezone } from './date';
+
 /** Format seconds elapsed since an activity record, as supplied by the API. */
 export function formatLastRead(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '—';
@@ -19,14 +21,37 @@ export function formatLastReadAt(seconds, observedAt, now) {
   return formatLastRead(seconds + elapsedSeconds);
 }
 
-/** Format when the frontend received a valid API response in the product timezone. */
-export function formatQueryUpdatedAt(timestamp) {
+/** Format elapsed time since a monotonic timestamp. */
+export function formatElapsedSince(observedAt, now) {
+  if (!Number.isFinite(observedAt) || !Number.isFinite(now)) return '—';
+  return formatLastRead(Math.max(0, Math.floor((now - observedAt) / 1000)));
+}
+
+function timestampDate(timestamp) {
   const timestampMs = typeof timestamp === 'number' ? timestamp : Date.parse(timestamp);
-  if (!Number.isFinite(timestampMs)) return '—';
+  return Number.isFinite(timestampMs) ? new Date(timestampMs) : null;
+}
+
+/** Format an API response receipt in the configured business timezone by default. */
+export function formatQueryUpdatedAt(timestamp, timezone = resolveBusinessTimezone()) {
+  const date = timestampDate(timestamp);
+  if (!date) return '—';
 
   return new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
-  }).format(new Date(timestampMs));
+    timeZone: timezone,
+  }).format(date);
+}
+
+/** Format a response receipt time without changing the explicitly chosen timezone. */
+export function formatQueryTime(timestamp, timezone = resolveBusinessTimezone()) {
+  const date = timestampDate(timestamp);
+  if (!date) return '—';
+
+  return new Intl.DateTimeFormat('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: timezone,
+  }).format(date);
 }

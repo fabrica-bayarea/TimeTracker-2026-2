@@ -12,6 +12,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
   const allowCollaboratorSelection = typeof service?.collaborators === 'function';
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [selectedTaskId, setSelectedTaskId] = useState('');
+  const [draftResetVersion, setDraftResetVersion] = useState(0);
   const formDirtyRef = useRef(false);
   const {
     tasks,
@@ -39,9 +40,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
 
   function confirmDiscardDraft(message = 'Há alterações não salvas. Deseja descartá-las?') {
     if (!formDirtyRef.current) return true;
-    if (!window.confirm(message)) return false;
-    onDirtyChange(false);
-    return true;
+    return window.confirm(message);
   }
 
   useEffect(() => {
@@ -71,9 +70,15 @@ export function TasksPage({ devApi = null, taskClient = api }) {
   }
 
   async function removeTask(task) {
+    const discardDraft = formDirtyRef.current;
     if (!confirmDiscardDraft()) return false;
     const removed = await deleteTask(task.id);
     if (removed) {
+      if (discardDraft) {
+        onDirtyChange(false);
+        setEditingTaskId(null);
+        setDraftResetVersion((version) => version + 1);
+      }
       if (selectedTaskId === task.id) setSelectedTaskId('');
       if (editingTaskId === task.id) setEditingTaskId(null);
     }
@@ -120,7 +125,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
       )}
 
       <TaskForm
-        key={editingTask?.id || 'new-task'}
+        key={`${editingTask?.id || 'new-task'}:${draftResetVersion}`}
         task={editingTask}
         collaborators={collaborators}
         collaboratorsLoading={collaboratorsLoading}
@@ -166,6 +171,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
             return;
           }
           editTrigger.current = event.currentTarget;
+          onDirtyChange(false);
           setEditingTaskId(task.id);
         }}
         onDeleteTask={removeTask}

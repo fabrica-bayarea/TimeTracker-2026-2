@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useManagerSession } from '../../../shared/auth/ManagerSession';
 
 function messageForAuthError(error, register) {
@@ -42,6 +42,28 @@ export function AuthPage({ mode = 'login' }) {
   const [validationError, setValidationError] = useState(null);
   const [created, setCreated] = useState(false);
   const submittingRef = useRef(false);
+  const operationRef = useRef(null);
+  const previousMode = useRef(registerMode);
+
+  useLayoutEffect(() => {
+    if (previousMode.current === registerMode) return;
+    previousMode.current = registerMode;
+    operationRef.current?.abort();
+    operationRef.current = null;
+    submittingRef.current = false;
+    setSubmitting(false);
+    setError(null);
+    setValidationError(null);
+    setCreated(false);
+  }, [registerMode]);
+
+  useLayoutEffect(
+    () => () => {
+      operationRef.current?.abort();
+      operationRef.current = null;
+    },
+    [],
+  );
 
   async function submit(event) {
     event.preventDefault();
@@ -54,22 +76,35 @@ export function AuthPage({ mode = 'login' }) {
 
     submittingRef.current = true;
     setSubmitting(true);
+    const controller = new AbortController();
+    operationRef.current = controller;
     try {
       const credentials = { email: email.trim(), password };
       if (registerMode) {
-        await register(credentials);
+        await register(credentials, controller.signal);
+        if (controller.signal.aborted || operationRef.current !== controller) return;
         setPassword('');
         setCreated(true);
       } else {
-        await login(credentials);
+        await login(credentials, controller.signal);
+        if (controller.signal.aborted || operationRef.current !== controller) return;
         setPassword('');
         window.location.hash = '#/painel';
       }
     } catch (cause) {
-      if (cause?.type !== 'canceled') setError(messageForAuthError(cause, registerMode));
+      if (
+        operationRef.current === controller &&
+        !controller.signal.aborted &&
+        cause?.type !== 'canceled'
+      ) {
+        setError(messageForAuthError(cause, registerMode));
+      }
     } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
+      if (operationRef.current === controller) {
+        operationRef.current = null;
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     }
   }
 

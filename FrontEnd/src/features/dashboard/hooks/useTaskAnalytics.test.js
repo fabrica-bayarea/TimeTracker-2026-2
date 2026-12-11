@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../../shared/api/api';
 import { TASK_CATALOG_REFRESH_INTERVAL_MS, useTaskAnalytics } from './useTaskAnalytics';
 
-vi.mock('../../../shared/api/api', () => ({ api: { tasks: vi.fn() } }));
+vi.mock('../../../shared/api/api', () => ({ api: { tasks: vi.fn(), taskSummary: vi.fn() } }));
 
 const task = {
   id: '6e7b94da-5651-46a0-bf28-fcb8f4f14c04',
@@ -18,6 +18,7 @@ const summary = { date: '2026-10-13', timezone: 'America/Sao_Paulo', tasks: [] }
 beforeEach(() => {
   vi.clearAllMocks();
   api.tasks.mockResolvedValue([]);
+  api.taskSummary.mockResolvedValue(summary);
 });
 
 afterEach(() => vi.useRealTimers());
@@ -33,6 +34,8 @@ describe('useTaskAnalytics', () => {
     await waitFor(() => expect(result.current.tasksLoading).toBe(false));
     expect(result.current.tasks).toEqual([task]);
     expect(result.current.tasksAvailable).toBe(true);
+    expect(result.current.summaryAvailable).toBe(true);
+    expect(result.current.summaryMode).toBe('demo');
     expect(result.current.summary).toEqual(summary);
     expect(devApi.taskSummary).toHaveBeenCalledWith(
       '2026-10-13',
@@ -108,6 +111,7 @@ describe('useTaskAnalytics', () => {
       useTaskAnalytics(null, '2026-10-13', '', '', { enabled: false }),
     );
     expect(result.current.tasksAvailable).toBe(false);
+    expect(result.current.summaryAvailable).toBe(false);
     expect(result.current.tasks).toEqual([]);
     expect(result.current.summary).toBeNull();
     expect(api.tasks).not.toHaveBeenCalled();
@@ -119,9 +123,22 @@ describe('useTaskAnalytics', () => {
     await waitFor(() => expect(result.current.tasksLoading).toBe(false));
     expect(result.current.tasks).toEqual([task]);
     expect(result.current.tasksAvailable).toBe(true);
+    expect(result.current.summaryAvailable).toBe(false);
     expect(result.current.summaryMode).toBe('api');
     expect(result.current.summary).toBeNull();
     expect(api.tasks).toHaveBeenCalledWith(expect.any(AbortSignal));
+  });
+
+  it('habilita a fonte de resumo real somente quando a flag analítica está ativa', async () => {
+    const { result } = renderHook(() =>
+      useTaskAnalytics(null, '2026-10-13', '', '', { analyticsEnabled: true }),
+    );
+
+    await waitFor(() => expect(result.current.tasksLoading).toBe(false));
+    expect(result.current.tasksAvailable).toBe(true);
+    expect(result.current.summaryAvailable).toBe(true);
+    expect(result.current.summaryMode).toBe('api');
+    expect(api.taskSummary).toHaveBeenCalledWith('2026-10-13', '', '', expect.any(AbortSignal));
   });
 
   it('preserva uma consulta lenta e não inicia outro pedido de catálogo em paralelo', async () => {

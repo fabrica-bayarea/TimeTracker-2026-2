@@ -1,6 +1,8 @@
 # Pendências do Frontend
 
-Fonte para trabalho ainda necessário na aplicação web. Revisada em **10/12/2026**, branch local `main`, commit inicial `688c03fcc36ae850269c273b4ead4d27a33ea30f`. Os registros de 04/12 e anteriores são históricos. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Testes](TESTES.md) e [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md). Testes locais não comprovam autorização, persistência, CORS ou TLS de uma API implantada.
+Fonte para trabalho ainda necessário na aplicação web. Revisada em **10/12/2026**, branch local `main`, commit auditado `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`; checkout limpo antes das correções residuais. Nenhum commit foi criado. Os registros anteriores são históricos. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Testes](TESTES.md) e [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md). Testes locais não comprovam autorização, persistência, CORS ou TLS de uma API implantada.
+
+Na rodada residual de 10/12/2026, os defeitos locais de cancelamento de autenticação, estado dirty em exclusões, disponibilidade do filtro Task, identificação de realtime antigo e apresentação de timezone foram corrigidos e cobertos. A validação local pós-correções passou com 466 testes Vitest e 38 E2E locais; cobertura, skips reais e limitações estão em [Testes](TESTES.md). A homologação de API real continua bloqueada pelas precondições externas abaixo.
 
 Status informado na referência de 04/12/2026: [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157) aberta, [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141) aberta, [#140](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/140) encerrada, [#132](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/132) aberta e PR [#165](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/165) integrado. Esse estado oficial não substitui a classificação técnica abaixo.
 
@@ -12,6 +14,16 @@ Status informado na referência de 04/12/2026: [#157](https://github.com/fabrica
 | FE-02 | Integrado e validado localmente; API real bloqueada |         P1 | Homologar jornada e resumo por Task em ambiente descartável    |
 | FE-03 | Bloqueado por definição de escopo                   |         P3 | Concluir validação humana de acessibilidade e navegadores alvo |
 | FE-04 | Bloqueado por conflito de requisitos                |         P2 | Confirmar se a aplicação deve ser PWA e o que isso exige       |
+
+## Correções residuais locais — 10/12/2026
+
+- **FE-01:** cancelamento de login/cadastro ao abandonar a tela, invalidação de respostas tardias e proteção contra token de operação cancelada foram cobertos localmente. A suíte de API real continua bloqueada por ambiente e autorização externos.
+- **Tasks:** falha de exclusão mantém rascunho sujo e confirmação; sucesso efetiva o descarte. Logout e expiração têm precedência sobre a guarda e removem conteúdo da sessão anterior.
+- **FE-02:** filtro Task segue catálogo válido e `source.summary`; falha temporária preserva a seleção. O parâmetro continua exclusivo do endpoint de resumo por Task.
+- **Colaboradores:** última resposta realtime, instante de recebimento e idade são preservados em falha; dados existentes ficam identificados como antigos e a recuperação remove o marcador.
+- **Fuso:** o horário local de consulta é distinto do fuso de negócio. Runner e suíte real usam `VITE_BUSINESS_TIMEZONE` do build; o E2E local testou navegador em outro fuso.
+
+Validação pós-correções: 466 Vitest aprovados, 38 E2E locais aprovados e 7 reais ignorados. A cobertura e os resultados detalhados estão em [Testes](TESTES.md). Nenhuma pendência externa foi fechada.
 
 ## FE-01 — Homologar sessão e operações de equipe com API real
 

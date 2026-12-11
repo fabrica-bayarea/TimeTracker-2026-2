@@ -3,10 +3,13 @@ import { expect, test } from '@playwright/test';
 import { realApiConfig, relativeApiPath } from './real-api-config.mjs';
 import { fmtDuration } from '../src/shared/lib/duration.js';
 import { formatAttendanceTime } from '../src/features/dashboard/lib/attendance.js';
+import { resolveBusinessTimezone } from '../src/shared/lib/date.js';
 
 const config = realApiConfig();
+const expectedTimezone = resolveBusinessTimezone(process.env.VITE_BUSINESS_TIMEZONE);
+const browserTimezone = expectedTimezone === 'UTC' ? 'Pacific/Honolulu' : 'UTC';
 test.skip(!config, 'Requer API de homologação, RUN_REAL_API=1 e autorização explícita.');
-test.use({ trace: 'off', screenshot: 'off', video: 'off', timezoneId: 'America/Sao_Paulo' });
+test.use({ trace: 'off', screenshot: 'off', video: 'off', timezoneId: browserTimezone });
 
 async function signIn(page, credentials = config) {
   await page.goto('/#/login');
@@ -206,7 +209,7 @@ test('dois gestores não acessam Tasks um do outro', async ({ page, browser }) =
   await signIn(page);
   const second = await browser.newContext({
     baseURL: new URL(page.url()).origin,
-    timezoneId: 'America/Sao_Paulo',
+    timezoneId: browserTimezone,
   });
   try {
     const other = await second.newPage();
@@ -243,7 +246,7 @@ test('compara horas por Task retornadas pela API com a exibição real', async (
   const response = await initial;
   await verifyBearer(response);
   const data = await response.json();
-  expect(data).toMatchObject({ date, timezone: 'America/Sao_Paulo', tasks: expect.any(Array) });
+  expect(data).toMatchObject({ date, timezone: expectedTimezone, tasks: expect.any(Array) });
   const entry = data.tasks.find((item) => item.task_id && item.total_seconds > 0);
   expect(Boolean(entry)).toBe(true);
   const filtered = apiResponse(
@@ -261,7 +264,7 @@ test('compara horas por Task retornadas pela API com a exibição real', async (
   const filteredData = await filteredResponse.json();
   expect(filteredData).toMatchObject({
     date,
-    timezone: 'America/Sao_Paulo',
+    timezone: expectedTimezone,
     tasks: expect.any(Array),
   });
   expect(filteredData.tasks.length).toBe(1);
@@ -273,7 +276,9 @@ test('compara horas por Task retornadas pela API com a exibição real', async (
   await expect(list.getByText(fmtDuration(entry.total_seconds), { exact: true })).toBeVisible();
 });
 
-test('compara primeiro e último registro real com a exibição em Brasília', async ({ page }) => {
+test('compara primeiro e último registro real com a exibição no fuso de negócio', async ({
+  page,
+}) => {
   const date = process.env.REAL_API_ANALYTICS_DATE;
   test.skip(
     process.env.VITE_ENABLE_ATTENDANCE !== '1' || !date,
@@ -292,7 +297,7 @@ test('compara primeiro e último registro real com a exibição em Brasília', a
   const response = await pending;
   await verifyBearer(response);
   const data = await response.json();
-  expect(data).toMatchObject({ date, timezone: 'America/Sao_Paulo', users: expect.any(Array) });
+  expect(data).toMatchObject({ date, timezone: expectedTimezone, users: expect.any(Array) });
   expect(data.users.some((user) => user.first_activity_at && user.last_activity_at)).toBe(true);
   const section = page.getByRole('region', { name: 'Entrada e último registro' });
   for (const user of data.users) {

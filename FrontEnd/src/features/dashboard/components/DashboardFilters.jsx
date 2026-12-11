@@ -1,4 +1,5 @@
-import { todayIso } from '../../../shared/lib/date';
+import { resolveLocalTimezone, todayIso } from '../../../shared/lib/date';
+import { formatQueryTime } from '../../../shared/lib/relativeTime';
 
 export function DashboardFilters({
   date,
@@ -9,14 +10,17 @@ export function DashboardFilters({
   usersAvailable,
   tasks = [],
   tasksAvailable = false,
+  summaryAvailable = false,
+  summaryMode = 'api',
   tasksLoading = false,
   tasksError = null,
   taskId = '',
   onTaskChange,
   updatedAt,
   refreshing,
-  analyticsEnabled = false,
 }) {
+  const taskFilterAvailable = summaryAvailable && tasksAvailable;
+  const localTimezone = resolveLocalTimezone();
   return (
     <section
       className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5"
@@ -57,7 +61,7 @@ export function DashboardFilters({
           className="form-field mt-1"
           value={taskId}
           onChange={(event) => onTaskChange(event.target.value)}
-          disabled={!tasksAvailable || tasksLoading || tasks.length === 0}
+          disabled={!taskFilterAvailable || tasksLoading || tasks.length === 0}
           aria-describedby="task-filter-help"
         >
           <option value="">
@@ -82,9 +86,11 @@ export function DashboardFilters({
             ))}
         </select>
         <span id="task-filter-help" className="mt-1 block text-xs font-normal muted">
-          {analyticsEnabled
-            ? 'Não altera os indicadores gerais; filtra o resumo por Task solicitado à API.'
-            : 'Não altera os indicadores gerais; o resumo real por Task não está habilitado neste ambiente.'}
+          {taskFilterAvailable
+            ? summaryMode === 'demo'
+              ? 'No modo demonstrativo, filtra somente o resumo simulado por Task; os indicadores gerais permanecem iguais.'
+              : 'Não altera os indicadores gerais; filtra o resumo por Task solicitado à API.'
+            : 'O filtro por Task está indisponível porque a fonte analítica não está habilitada ou o catálogo ainda não é válido.'}
         </span>
       </label>
       <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
@@ -117,7 +123,7 @@ export function DashboardFilters({
         )}
         <p className="self-center text-xs muted">
           {updatedAt
-            ? `Atualizado às ${updatedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+            ? `Atualizado às ${formatQueryTime(updatedAt, localTimezone)} (horário local da consulta: ${localTimezone})`
             : 'Aguardando primeira atualização'}
           {refreshing && ' · atualizando'}
         </p>

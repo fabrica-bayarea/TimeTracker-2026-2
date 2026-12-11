@@ -50,6 +50,7 @@ it('combina seleção de Task com filtros sem oferecê-la quando a lista está i
       {...base}
       tasks={[]}
       tasksAvailable={false}
+      summaryAvailable
       taskId=""
       onTaskChange={onTaskChange}
       onDateChange={vi.fn()}
@@ -64,6 +65,7 @@ it('combina seleção de Task com filtros sem oferecê-la quando a lista está i
       {...base}
       tasks={[{ id: taskId, title: 'Relatório mensal' }]}
       tasksAvailable
+      summaryAvailable
       taskId=""
       onTaskChange={onTaskChange}
       onDateChange={vi.fn()}
@@ -79,6 +81,7 @@ it('combina seleção de Task com filtros sem oferecê-la quando a lista está i
       {...base}
       tasks={[{ id: taskId, title: 'Relatório mensal' }]}
       tasksAvailable
+      summaryAvailable
       taskId={taskId}
       onTaskChange={onTaskChange}
       onDateChange={vi.fn()}
@@ -90,14 +93,16 @@ it('combina seleção de Task com filtros sem oferecê-la quando a lista está i
   expect(screen.getByText(/Não altera os indicadores gerais/)).toBeInTheDocument();
 });
 
-it('não mantém uma Task removida como opção enquanto o catálogo está indisponível', () => {
-  render(
+it('preserva a seleção durante falha transitória do catálogo', () => {
+  const taskId = '6e7b94da-5651-46a0-bf28-fcb8f4f14c04';
+  const { rerender } = render(
     <DashboardFilters
       {...base}
       tasks={[]}
       tasksAvailable={false}
+      summaryAvailable
       tasksError="Catálogo indisponível"
-      taskId="6e7b94da-5651-46a0-bf28-fcb8f4f14c04"
+      taskId={taskId}
       onTaskChange={vi.fn()}
       onDateChange={vi.fn()}
       onUsernameChange={vi.fn()}
@@ -105,5 +110,82 @@ it('não mantém uma Task removida como opção enquanto o catálogo está indis
   );
 
   expect(screen.getByRole('option', { name: 'Lista de Tasks indisponível' })).toBeInTheDocument();
-  expect(screen.queryByRole('option', { name: 'Task selecionada' })).not.toBeInTheDocument();
+  expect(screen.getByRole('option', { name: 'Task selecionada (mantida)' })).toHaveValue(taskId);
+  expect(screen.getByLabelText(/Task \(resumo por Task\)/)).toHaveValue(taskId);
+
+  rerender(
+    <DashboardFilters
+      {...base}
+      tasks={[{ id: taskId, title: 'Relatório mensal' }]}
+      tasksAvailable
+      summaryAvailable
+      taskId={taskId}
+      onTaskChange={vi.fn()}
+      onDateChange={vi.fn()}
+      onUsernameChange={vi.fn()}
+    />,
+  );
+  expect(screen.getByLabelText(/Task \(resumo por Task\)/)).toBeEnabled();
+  expect(screen.getByLabelText(/Task \(resumo por Task\)/)).toHaveValue(taskId);
+});
+
+it.each([
+  ['real habilitado', 'api', true, true],
+  ['modo demonstrativo autorizado', 'demo', true, true],
+  ['real desabilitado', 'api', false, false],
+])(
+  '%s respeita a disponibilidade da fonte analítica e do catálogo',
+  (_, summaryMode, summaryAvailable, enabled) => {
+    render(
+      <DashboardFilters
+        {...base}
+        tasks={[{ id: '6e7b94da-5651-46a0-bf28-fcb8f4f14c04', title: 'Relatório mensal' }]}
+        tasksAvailable
+        summaryAvailable={summaryAvailable}
+        summaryMode={summaryMode}
+        onTaskChange={vi.fn()}
+        onDateChange={vi.fn()}
+        onUsernameChange={vi.fn()}
+      />,
+    );
+
+    const filter = screen.getByLabelText(/Task \(resumo por Task\)/);
+    if (enabled) expect(filter).toBeEnabled();
+    else expect(filter).toBeDisabled();
+    if (summaryMode === 'demo')
+      expect(screen.getByText(/resumo simulado por Task/)).toBeInTheDocument();
+    if (!summaryAvailable)
+      expect(screen.getByText(/fonte analítica não está habilitada/)).toBeInTheDocument();
+  },
+);
+
+it('mantém indisponível o filtro quando o catálogo válido está vazio', () => {
+  render(
+    <DashboardFilters
+      {...base}
+      tasks={[]}
+      tasksAvailable
+      summaryAvailable
+      onTaskChange={vi.fn()}
+      onDateChange={vi.fn()}
+      onUsernameChange={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByLabelText(/Task \(resumo por Task\)/)).toBeDisabled();
+  expect(screen.getByRole('option', { name: 'Nenhuma Task disponível' })).toBeInTheDocument();
+});
+
+it('identifica o fuso local usado para exibir o horário da consulta', () => {
+  const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  render(
+    <DashboardFilters
+      {...base}
+      updatedAt={new Date('2026-10-16T12:00:00Z')}
+      onDateChange={vi.fn()}
+      onUsernameChange={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByText(/horário local da consulta:/)).toHaveTextContent(localTimezone);
 });

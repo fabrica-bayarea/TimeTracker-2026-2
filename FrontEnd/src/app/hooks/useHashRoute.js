@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { canLeaveRoute } from '../../shared/lib/routeLeaveGuard';
+import { canLeaveRouteTo } from '../../shared/lib/routeLeaveGuard';
 import { routes } from '../routes';
 
 const DEFAULT_ROUTE = 'painel';
@@ -18,7 +18,7 @@ export function useHashRoute() {
   useEffect(() => {
     const onHashChange = () => {
       const nextRoute = readRoute();
-      if (nextRoute !== acceptedRoute.current && !canLeaveRoute()) {
+      if (nextRoute !== acceptedRoute.current && !canLeaveRouteTo(nextRoute)) {
         window.history.replaceState(window.history.state, '', acceptedUrl.current);
         return;
       }

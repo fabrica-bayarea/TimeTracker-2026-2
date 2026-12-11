@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { loadEnv } from 'vite';
+import { resolveBusinessTimezone } from '../src/shared/lib/date.js';
 import {
   isRealApiSpecArgument,
   realApiConfig,
@@ -7,6 +9,10 @@ import {
 
 const vite = 'node_modules/vite/bin/vite.js';
 try {
+  const buildEnv = loadEnv('production', process.cwd(), 'VITE_');
+  process.env.VITE_BUSINESS_TIMEZONE = resolveBusinessTimezone(
+    process.env.VITE_BUSINESS_TIMEZONE ?? buildEnv.VITE_BUSINESS_TIMEZONE,
+  );
   const real = realApiConfig();
   if (real) {
     validateRealApiTestArgs(process.argv.slice(2));
@@ -15,8 +21,14 @@ try {
     }
     process.env.VITE_API_URL = real.base;
     process.env.VITE_ENABLE_TASK_ANALYTICS =
-      process.env.VITE_ENABLE_TASK_ANALYTICS === '1' ? '1' : '0';
-    process.env.VITE_ENABLE_ATTENDANCE = process.env.VITE_ENABLE_ATTENDANCE === '1' ? '1' : '0';
+      (process.env.VITE_ENABLE_TASK_ANALYTICS ?? buildEnv.VITE_ENABLE_TASK_ANALYTICS) || '0';
+    process.env.VITE_ENABLE_ATTENDANCE =
+      (process.env.VITE_ENABLE_ATTENDANCE ?? buildEnv.VITE_ENABLE_ATTENDANCE) || '0';
+    for (const flag of ['VITE_ENABLE_TASK_ANALYTICS', 'VITE_ENABLE_ATTENDANCE']) {
+      if (!['0', '1'].includes(process.env[flag])) {
+        throw new Error(`${flag} deve ser 0 ou 1.`);
+      }
+    }
     process.env.VITE_ENABLE_SETTINGS_WRITES = '0';
   } else {
     if (process.argv.slice(2).some(isRealApiSpecArgument)) {

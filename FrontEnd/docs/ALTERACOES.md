@@ -2,7 +2,21 @@
 
 ## 10/12/2026
 
-### Auditoria final, estabilização e homologação local
+### Correções residuais e validação final
+
+**Base:** branch `main`, commit inicial `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e` (commit anterior `688c03fcc36ae850269c273b4ead4d27a33ea30f`); working tree limpo. Escritas limitadas a `FrontEnd/`; sem commit, push, merge, PR ou operação em API externa.
+
+- **Autenticação:** login e cadastro agora recebem `AbortSignal` ligado à tela/rota; respostas tardias de operações abandonadas não alteram sessão, não armazenam token e não redirecionam. Logout cancela ambas. O cancelamento de uma requisição de cadastro no navegador não desfaz uma criação que o servidor já tenha processado. Restauração de sessão, expiração 401 e preservação em 403 continuam cobertas.
+- **Tasks:** o estado dirty é sincronizado no evento de edição. Confirmar descarte só limpa o rascunho após exclusão concluída; falha mantém formulário, valores e proteção. Logout e expiração podem chegar ao login sem prompt e removem o conteúdo protegido da sessão anterior.
+- **Filtro por Task:** disponibilidade deriva do resumo analítico e do catálogo válido. Analytics reais desligados mantêm o filtro indisponível com explicação; fonte demo habilitada e API habilitada podem usá-lo. Erro de catálogo preserva seleção e consulta válida reconcilia Task removida. `task_id` permanece restrito ao resumo por Task.
+- **Colaboradores:** falha preserva instante e valores da última resposta válida, mas marca fonte como desatualizada; a interface identifica realtime antigo de forma acessível, mostra sua idade e remove a indicação após recuperação. Polling de 30 segundos e pausa em aba oculta foram mantidos.
+- **Fusos:** horários de recebimento usam utilitários centralizados; a consulta é identificada no fuso local do navegador e horários de negócio continuam no fuso configurado. Rótulos fixos de Brasília foram removidos. Runner e build usam o mesmo `VITE_BUSINESS_TIMEZONE`; E2E real compara com o valor do ambiente e usa navegador em outro fuso.
+- **Validação desta rodada:** 466 testes Vitest em 72 arquivos; cobertura 93,53% statements, 91,10% branches, 94,78% functions e 96,19% lines; Playwright local 38 aprovados e 7 reais ignorados. Builds `VITE_ENABLE_TASK_ANALYTICS`/`VITE_ENABLE_ATTENDANCE` `0/0`, `1/0`, `0/1`, `1/1` aprovados; build seguro `0/0` restaurado. Auditorias npm com 0 vulnerabilidades.
+- **Limitações:** homologação real segue bloqueada por API autorizada, URL, ambiente descartável, credenciais e condições externas de CORS/HTTPS. Referências #157 e #141 permanecem sem fechamento nesta rodada; produtividade, timeline, jornada formal, PWA e pendências de Agent/Backend não foram implementadas.
+
+## 10/12/2026
+
+### Auditoria final anterior às correções residuais (registro histórico)
 
 **Base:** branch `main`, commit inicial `688c03fcc36ae850269c273b4ead4d27a33ea30f`; checkout limpo no início. Escritas somente em `FrontEnd/`; Backend, Agent e requisitos consultados em modo somente leitura.
 

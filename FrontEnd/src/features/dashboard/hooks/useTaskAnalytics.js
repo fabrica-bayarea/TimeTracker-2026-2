@@ -131,6 +131,7 @@ export function useTaskAnalytics(
   return {
     tasks: currentTasks.tasks,
     tasksAvailable: enabled && !currentTasks.loading && !currentTasks.error,
+    summaryAvailable: enabled && Boolean(source.summary),
     tasksLoading: currentTasks.loading,
     tasksError: currentTasks.error,
     summary: currentSummary.summary,

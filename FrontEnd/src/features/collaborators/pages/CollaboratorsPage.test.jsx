@@ -165,6 +165,78 @@ describe('CollaboratorsPage', () => {
     );
   });
 
+  it('marks retained realtime statuses stale after a failed read and clears the marker on recovery', async () => {
+    const nextRealtime = [
+      {
+        username: 'ana',
+        status: 'ausente',
+        process_name: 'Editor',
+        seconds_since_last_activity: 20,
+      },
+    ];
+    api.users.mockResolvedValue(users);
+    api.realtime
+      .mockResolvedValueOnce(realtime)
+      .mockRejectedValueOnce(new Error('realtime offline'))
+      .mockResolvedValueOnce(nextRealtime);
+    render(<CollaboratorsPage />);
+
+    let table = await screen.findByRole('table', { name: 'Usuários cadastrados na API' });
+    await screen.findByText(/Última resposta realtime válida recebida/);
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Atividade: realtime offline');
+    table = screen.getByRole('table', { name: 'Usuários cadastrados na API' });
+    const anaRow = within(table).getByRole('rowheader', { name: 'ana' }).closest('tr');
+    expect(within(anaRow).getByLabelText(/Dados de atividade desatualizados/)).toBeInTheDocument();
+    expect(anaRow).toHaveTextContent('Online');
+    expect(anaRow).toHaveTextContent('desatualizado');
+    expect(screen.getByRole('status', { name: 'Atualização da consulta' })).toHaveTextContent(
+      'dados preservados: atividade desatualizada',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    table = screen.getByRole('table', { name: 'Usuários cadastrados na API' });
+    expect(
+      within(table).queryByLabelText(/Dados de atividade desatualizados/),
+    ).not.toBeInTheDocument();
+    expect(table).toHaveTextContent('Ausente');
+  });
+
+  it('marks only the failed user catalog stale when realtime succeeds', async () => {
+    api.users.mockResolvedValueOnce(users).mockRejectedValueOnce(new Error('users offline'));
+    api.realtime.mockResolvedValue(realtime);
+    render(<CollaboratorsPage />);
+    await screen.findByRole('table', { name: 'Usuários cadastrados na API' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Usuários: users offline');
+    expect(screen.getByRole('status', { name: 'Atualização da consulta' })).toHaveTextContent(
+      'dados preservados: lista de usuários desatualizada',
+    );
+    expect(screen.getByRole('table')).toHaveTextContent('Online');
+    expect(screen.getByRole('table')).not.toHaveTextContent('desatualizado');
+  });
+
+  it('keeps previous rows and marks both sources stale when both refreshes fail', async () => {
+    api.users.mockResolvedValueOnce(users).mockRejectedValueOnce(new Error('users offline'));
+    api.realtime
+      .mockResolvedValueOnce(realtime)
+      .mockRejectedValueOnce(new Error('realtime offline'));
+    render(<CollaboratorsPage />);
+    await screen.findByRole('table', { name: 'Usuários cadastrados na API' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Usuários: users offline; Atividade: realtime offline');
+    expect(screen.getByRole('status', { name: 'Atualização da consulta' })).toHaveTextContent(
+      'dados preservados: lista de usuários desatualizada e atividade desatualizada',
+    );
+    expect(screen.getByRole('table')).toHaveTextContent('ana');
+    expect(screen.getByRole('table')).toHaveTextContent('desatualizado');
+  });
+
   it('permite atualização manual sem criar chamadas duplicadas', async () => {
     api.users.mockResolvedValue(users);
     api.realtime.mockResolvedValue(realtime);
