@@ -2,6 +2,24 @@
 
 ## 10/12/2026
 
+### Consolidação final da documentação e arquitetura
+
+**Base de código auditada:** branch `main`, commit `5aa0947e8bc580e0c8c5158f0704edba9b2469dd`; checkout limpo antes das edições. Escritas limitadas a `FrontEnd/`. Nenhum código funcional, dependência, lockfile, workflow ou infraestrutura foi modificado.
+
+- Reescritos o README de entrada, o índice, a arquitetura e o inventário funcional para refletir módulos, responsabilidades, modos e limites atuais.
+- Atualizados os contratos da API, incluindo autenticação, dados de colaboradores, Dashboard, Tasks, configurações e exportações. Criadas rastreabilidade de RF/RNF, guias de desenvolvedor/usuário, segurança, deploy e troubleshooting.
+- Criado DIAGRAMAS.md com C4, dependências, autenticação, Tasks, Dashboard, exportação, ambientes e qualidade; criados oito ADRs retrospectivos sem autoria ou decisão histórica inventada.
+- Corrigidas referências de analytics integrados com flags desligadas por padrão e homologação real pendente. Primeiro/último registro e duração registrada não são descritos como jornada formal ou produtividade.
+- Corrigido o estado do PDF em CONTRATOS_API.md, FUNCIONALIDADES.md e pendências: o código Backend contém título/descrição alinhados ao resumo por categoria e testes locais de regressão; BE-08 continua ativa para homologação real de conteúdo e autorização.
+- Corrigidos os estados antigos de BE-06 (idempotência e desempate realtime existentes) e BE-11 (GET /tasks/my-tasks consumido pelo Agent). BE-07 foi marcado resolvido localmente; BE-10 permanece parcial porque captured_at não comprova heartbeat.
+- Consultadas no GitHub as issues #141 (aberta), #156 (Backlog) e #157 (Backlog); nenhuma issue foi encerrada.
+- Validação local: npm ci passou; npm run check:full passou após formatação dos Markdown; Vitest 466/72, cobertura 93,53% / 91,10% / 94,78% / 96,19%, 38 E2E locais aprovados e 7 casos reais ignorados; npm audit e npm audit --omit=dev reportaram zero vulnerabilidades. Nenhuma API real foi chamada.
+- Diagramas Mermaid foram revisados estaticamente; não havia validador Mermaid instalado no ambiente. Nenhuma dependência foi adicionada para essa verificação.
+
+**Documentos:** [índice](README.md), [arquitetura](ARQUITETURA.md), [testes](TESTES.md), [relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md).
+
+## 10/12/2026 — histórico do código
+
 ### Correções residuais e validação final
 
 **Base:** branch `main`, commit inicial `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e` (commit anterior `688c03fcc36ae850269c273b4ead4d27a33ea30f`); working tree limpo. Escritas limitadas a `FrontEnd/`; sem commit, push, merge, PR ou operação em API externa.
@@ -227,7 +245,7 @@ As entradas anteriores abaixo foram preservadas. Estados anteriores que descreve
 
 ### auditoria e validação da US-16.1
 
-- **Contrato:** a leitura do backend local confirmou que `/dashboard/tasks-summary` não existe em `backend/app/routers/dashboard.py`; o schema de atividade também não recebe `task_id`. A forma de resposta e os parâmetros de agregação permanecem proposta, descrita em [proposta de horas por Task](PENDENCIAS_BACKEND.md#be-12--persistir-taskid-e-fornecer-agregação-real-por-task). Nenhuma chamada de produção foi criada com esse contrato candidato.
+- **Contrato no registro histórico:** a leitura do backend local confirmou que `/dashboard/tasks-summary` não existia em `backend/app/routers/dashboard.py`; o schema de atividade também não recebia `task_id`. Naquela rodada, a forma de resposta e os parâmetros eram uma proposta; a reclassificação e o contrato implementado depois estão em [BE-12](PENDENCIAS_BACKEND.md#be-12--alinhar-ingestão-de-taskid-e-homologar-analytics-por-task). Nenhuma chamada de produção foi criada com o contrato candidato daquela rodada.
 - **Frontend preservado:** a prévia por Task permanece identificada como demonstração e separada do Dashboard real. Filtros, barras acessíveis, atividade geral sem Task, estados assíncronos, cancelamento e descarte de respostas antigas continuam cobertos. O filtro de Task não altera indicadores sem vínculo confiável.
 - **Regressão adicionada:** teste do cartão confirma que uma Task com duração de zero segundos permanece válida e expõe barra acessível em 0%, sem confundir valor zero com ausência de dados.
 - **Validação:** teste focado 4/4; lint, format check, typecheck, build e teste E2E passaram; cobertura passou com 297 testes em 58 arquivos. Evidências completas e os dois testes de API real ignorados estão em [Testes](TESTES.md).

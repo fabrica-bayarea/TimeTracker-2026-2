@@ -1,25 +1,27 @@
 # Pendências do Backend que impactam o Frontend
 
-Fonte canônica do trabalho ainda necessário no Backend e das decisões externas indispensáveis à sua implementação. Revisada em **10/12/2026**, a partir do commit inicial local `688c03fcc36ae850269c273b4ead4d27a33ea30f`. Backend, Agent e requisitos foram consultados somente para leitura; não foi executada API real nem teste do Backend nesta revisão. As notas datadas de 04/12 e anteriores são históricas.
+Fonte canônica do trabalho ainda necessário no Backend e das decisões externas indispensáveis à sua implementação. Revisada em **10/12/2026**, contra o commit-base `5aa0947e8bc580e0c8c5158f0704edba9b2469dd`. Backend, Agent e requisitos foram consultados somente para leitura; não foi executada API real nem teste do Backend nesta revisão. As notas datadas de 04/12 e anteriores são históricas.
+
+Estado das issues consultado no GitHub em 10/12/2026: [#141 aberta](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141), [#156 em Backlog](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/156) e [#157 em Backlog](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157). O estado técnico abaixo não encerra essas issues.
 
 “Pendente” descreve código/requisito ausente; “Parcialmente implementado” indica lacunas verificáveis; “Implementado, não homologado” indica código presente sem validação integrada; “Bloqueado” depende de decisão ou trabalho externo. A lista contém somente itens acionáveis. BE-01 e BE-02 da documentação anterior foram implementados no código local pelo PR #148 e saíram da lista ativa; o histórico está em [Alterações](ALTERACOES.md).
 
 ## Resumo
 
-| ID    | Estado                                              | Prioridade | Tema                                              |
-| ----- | --------------------------------------------------- | ---------: | ------------------------------------------------- |
-| BE-03 | Bloqueado                                           |         P1 | CORS e deploy HTTPS                               |
-| BE-04 | Pendente                                            |         P1 | Seed de configuração com UUID                     |
-| BE-05 | Pendente                                            |         P2 | Aplicação do limite de inatividade                |
-| BE-06 | Parcialmente implementado                           |         P1 | Idempotência de sync e desempate de eventos       |
-| BE-07 | Parcialmente implementado                           |         P1 | Capturas futuras e fuso de negócio                |
-| BE-08 | Parcialmente implementado                           |         P2 | Segurança e semântica das exportações             |
-| BE-09 | Pendente                                            |         P2 | Unicidade e limites da configuração               |
-| BE-10 | Bloqueado                                           |         P2 | Conectividade do Agent separada de inatividade    |
-| BE-11 | Pendente                                            |         P1 | Consulta de Tasks pelo Agent                      |
-| BE-12 | Analytics implementados; ingestão do Agent pendente |         P1 | Vínculo de atividades com Tasks e homologação     |
-| BE-13 | Bloqueado                                           |         P1 | Política de acesso para configuração e categorias |
-| BE-14 | Implementado; homologação real pendente             |         P2 | Consulta diária de primeiro e último registro     |
+| ID    | Estado                                                  | Prioridade | Tema                                              |
+| ----- | ------------------------------------------------------- | ---------: | ------------------------------------------------- |
+| BE-03 | Bloqueado                                               |         P1 | CORS e deploy HTTPS                               |
+| BE-04 | Pendente                                                |         P1 | Seed de configuração com UUID                     |
+| BE-05 | Pendente                                                |         P2 | Aplicação do limite de inatividade                |
+| BE-06 | Resolvido no código local; testes do Backend existentes |          — | Idempotência e desempate realtime                 |
+| BE-07 | Resolvido no código local; integração externa pendente  |          — | Capturas futuras e fuso de negócio                |
+| BE-08 | Correção local implementada; homologação pendente       |         P2 | Segurança e semântica das exportações             |
+| BE-09 | Pendente                                                |         P2 | Unicidade e limites da configuração               |
+| BE-10 | Parcialmente implementado                               |         P2 | Conectividade do Agent separada de inatividade    |
+| BE-11 | Resolvido no código local; testes do Backend existentes |          — | Consulta de Tasks pelo Agent                      |
+| BE-12 | Analytics implementados; ingestão do Agent pendente     |         P1 | Vínculo de atividades com Tasks e homologação     |
+| BE-13 | Bloqueado                                               |         P1 | Política de acesso para configuração e categorias |
+| BE-14 | Implementado; homologação real pendente                 |         P2 | Consulta diária de primeiro e último registro     |
 
 ### BE-03 — Configurar CORS e deploy HTTPS por ambiente
 
@@ -53,31 +55,31 @@ GET/PUT /config/ leem e gravam idle_timeout_seconds, mas a classificação realt
 
 **Trabalho restante:** definir qual parâmetro governa a inatividade exibida e se é global ou por gestor; separar essa regra da conectividade, tratada em BE-10. **Impacto:** salvar o limite mostrado pela tela não garante alteração dos estados recebidos em /activities/realtime. **Aceite:** regra/unidade documentadas, valor salvo aplicado e testes de limite, ausência de eventos, is_idle e status.
 
-### BE-06 — Tornar a ingestão idempotente e o realtime determinístico
+### BE-06 — Ingestão idempotente e realtime determinístico (resolvido localmente)
 
-**Status:** Parcialmente implementado. **Prioridade:** P1. **Responsável:** Backend e Agent. **Referência:** [PR #163](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/163); critério de negócio adicional a confirmar. **Evidências:** [activities.py](../../backend/app/routers/activities.py), [models.py](../../backend/app/models.py), [crud.py](../../backend/app/crud.py), [QueueSenderService.cs](../../agent/Services/QueueSenderService.cs).
+**Estado:** Implementado no código local; casos de regressão existem no Backend. **Responsáveis:** Backend e Agent. **Evidências:** [activities.py](../../backend/app/routers/activities.py), [models.py](../../backend/app/models.py), [crud.py](../../backend/app/crud.py), [teste de ingestão/realtime](../../backend/tests/test_ingestion_and_realtime.py) e [testes de sync](../../backend/tests/test_activity_sync.py).
 
-O PR #163 adicionou `POST /activities/sync`, com deduplicação por colaborador, máquina, processo e `started_at`, e resposta que confirma IDs repetidos sem recriar as linhas. A rota antiga `POST /activities/` continua sem essa chave de idempotência. O realtime seleciona o maior `captured_at` por colaborador e ainda pode devolver várias linhas quando há empate. O Agent deste checkout ainda envia por `POST /activities/` e não chama a rota nova.
+Além da idempotência de POST /activities/sync, a rota avulsa POST /activities/ passou a devolver 200 com o registro já gravado em reenvio da mesma máquina, processo e captured_at. A primeira gravação prevalece. O realtime seleciona uma entrada por colaborador, desempata captured_at pelo maior ID e ordena por username.
 
-**Causa e impacto:** idempotência está disponível somente no novo caminho de sync e o fluxo atual do Agent não o usa; empates no realtime permanecem ambíguos. O Frontend rejeita usernames duplicados em vez de escolher uma linha arbitrariamente.
+**Reclassificação:** não permanece como pendência ativa de Backend no código observado. A suite do Backend não foi executada nesta revisão; sua existência é evidência de teste local, não resultado de execução nem homologação. O envio de task_id pelo DTO atual do Agent continua registrado em BE-12.
 
-**Trabalho restante e correção sugerida:** alinhar o Agent ao contrato de `/activities/sync` ou tornar a rota legada segura a retries; definir desempate/granularidade do realtime por máquina. **Contrato do sync:** Bearer de Agent; 1–500 itens com `client_id`, `hostname`, `process_name`, `window_title?`, `task_id?`, `scope`, `started_at` e `ended_at`; resposta com `confirmed_ids`, `created`, `duplicates` e `rejected`. **Aceite:** retry e concorrência não duplicam duração, o Agent confirma apenas IDs aceitos e o realtime tem saída determinística. Backend é responsável pela rota; Agent pelo cliente e pela fila.
+### BE-07 — Captura futura e fuso do dia de negócio (resolvido localmente)
 
-### BE-07 — Definir captura futura e manter fuso do dia de negócio
+**Estado:** Regras presentes no código e cobertas por testes do Backend e do Frontend; homologação do ambiente publicado continua em FE-01. **Evidências:** [schemas.py](../../backend/app/schemas.py), [crud.py](../../backend/app/crud.py), [utils.py](../../backend/app/utils.py), [date.js](../src/shared/lib/date.js) e [validators.js](../src/shared/api/validators.js).
 
-**Status:** Implementado no contrato local; homologação integrada pendente. **Prioridade:** P1. **Responsável:** Backend/DevOps para publicação e configuração coordenada. **Issues:** RF-27, RF-24, RF-25; relacionado à [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157). **Evidências:** [schemas.py](../../backend/app/schemas.py), [crud.py](../../backend/app/crud.py), [models.py](../../backend/app/models.py), [date.js](../src/shared/lib/date.js), [validators.js](../src/shared/api/validators.js).
+O Backend interpreta timestamp sem fuso como UTC, converte instantes para UTC e recusa captura além da tolerância configurada em MAX_CLOCK_SKEW_SECONDS. O campo ended_at do sync também é validado. BUSINESS_TIMEZONE define o dia civil de /dashboard/summary, attendance e tasks-summary; VITE_BUSINESS_TIMEZONE deve coincidir com o Backend. O cliente recusa resposta analítica com timezone incompatível.
 
-Após o PR #167, `BUSINESS_TIMEZONE` define o dia civil usado por `/dashboard/summary`, attendance e tasks-summary; o padrão é `America/Sao_Paulo`. O Frontend usa `VITE_BUSINESS_TIMEZONE`, também com esse padrão, e recusa resposta analítica com fuso incompatível. Captura futura e aceitação de timestamps sem zona na rota avulsa continuam exigindo regra coordenada.
-
-**Trabalho restante e correção sugerida:** manter validação de instante zonado e UTC nos fluxos; definir limite de relógio futuro para captura avulsa e coordenar `BUSINESS_TIMEZONE` entre ambientes. **Impacto:** timestamps futuros ou sem fuso podem ser aceitos em fluxos legados conforme o schema local. **Aceite:** fuso e referência temporal publicados; testes de offset, meia-noite, data futura, clock skew e banco suportado; filtros FE/BE usam o mesmo dia civil. Backend define persistência/consulta; Frontend já alinha o seletor ao fuso configurado; produto aprova a regra.
+**Reclassificação:** regra temporal e fuso estão implementados no código local; não permanece uma lacuna documental de captura futura ou cálculo do dia. A configuração coordenada e teste no serviço publicado são validação de integração/ambiente, rastreada em [FE-01](PENDENCIAS_FRONTEND.md#fe-01--homologar-sessão-e-operações-de-equipe-com-api-real), não uma nova implementação de contrato nesta pendência.
 
 ### BE-08 — Corrigir segurança e semântica das exportações
 
-**Status:** Parcialmente implementado. **Prioridade:** P2. **Responsável:** Backend. **Issue:** RF-25/CA-07. **Evidências:** [dashboard.py](../../backend/app/routers/dashboard.py), [crud.py](../../backend/app/crud.py).
+**Status:** Correção de conteúdo implementada no Backend local; homologação real ainda pendente. **Prioridade:** P2. **Responsável:** Backend para conteúdo/escopo e equipe de integração para homologação. **Issue:** RF-25/CA-07. **Evidências:** [dashboard.py](../../backend/app/routers/dashboard.py), [utils.py](../../backend/app/utils.py), [testes de exportação](../../backend/tests/test_dashboard_tasks_attendance.py).
 
-CSV e PDF já exigem JWT de gestor e usam o resumo escopado pela equipe, conforme PR #148. O CSV tem sanitização básica contra Formula Injection implementada no Backend; essa responsabilidade permanece do lado do servidor. O título do PDF diz “Relatorio de Produtividade” embora o conteúdo liste duração por categoria.
+CSV/PDF exigem JWT de gestor e reutilizam o resumo diário escopado pela equipe. O CSV neutraliza texto iniciado por =, +, -, @, tab ou CR. O PDF local agora usa o título “Resumo diario por colaborador e categoria - {data}” e a descrição “Tempo registrado no dia (horas), por colaborador e categoria.” O título e a descrição correspondem à duração diária por colaborador/categoria; não chamam a duração de produtividade.
 
-**Trabalho restante:** alinhar título/rótulos do PDF ao conteúdo exportado e manter testes de regressão para a sanitização CSV já existente. **Impacto:** o Frontend baixa e valida MIME, mas não corrige a semântica do arquivo. **Aceite:** testes de sanitização para conteúdo iniciado por caracteres de fórmula, nomes Unicode/acentuados, título coerente e autorização cruzada negada.
+**Evidência de testes:** o Backend contém testes para neutralização de fórmulas, preservação de valores comuns, conteúdo/título do PDF, dia sem registros e nome fora de Latin-1. Esses testes foram inspecionados, não executados nesta auditoria. O código do checkout também declara autenticação/escopo nas rotas.
+
+**Trabalho restante:** homologar o conteúdo e o escopo em API real autorizada, incluindo 401/403, usuário fora da equipe, MIME/download e amostra de CSV/PDF. **Impacto:** o Frontend valida HTTP/MIME, mas não corrige conteúdo nem autorização do serviço. **Reclassificação:** a inconsistência do título está resolvida no código e possui regressão local; BE-08 continua na lista ativa até comprovar o critério de aceite ponta a ponta. Não alterar o Backend nesta atividade.
 
 ### BE-09 — Garantir uma configuração única e limites operáveis
 
@@ -89,19 +91,19 @@ SystemSettings usa UUID sem restrição de singleton; get_settings consulta a pr
 
 ### BE-10 — Separar inatividade de conexão do Agent
 
-**Status:** Bloqueado por decisão de produto e sinal do Agent. **Prioridade:** P2. **Responsável:** Backend, Agent e produto. **Issue:** RF-16/#131. **Evidências:** [crud.py](../../backend/app/crud.py), [schemas.py](../../backend/app/schemas.py), [AgentOrchestrator.cs](../../agent/Services/AgentOrchestrator.cs).
+**Status:** Parcialmente implementado; conectividade de máquina não é comprovada por heartbeat. **Prioridade:** P2. **Responsável:** Backend, Agent e produto. **Issue:** RF-16/#131. **Evidências:** [crud.py](../../backend/app/crud.py), [schemas.py](../../backend/app/schemas.py), [AgentOrchestrator.cs](../../agent/Services/AgentOrchestrator.cs).
 
-O status realtime deriva de captured_at e is_idle. is_idle=true pode emitir offline com captura recente; não existe last_received_at por máquina. O comentário do schema lista online/ausente, enquanto a implementação também emite offline.
+O Backend separa inatividade reportada (is_idle) de status derivado da idade de captured_at. Uma leitura recente com is_idle pode resultar em ausente; offline deriva da falta de leitura recente segundo os limiares do servidor. O schema documenta os três valores. Porém, captured_at é timestamp do evento, não instante de recebimento nem heartbeat independente.
 
-**Trabalho restante:** decidir se a interface precisa de presença/conexão; se sim, definir heartbeat ou instante de recebimento e identidade estável, separado de inatividade de uso. **Impacto:** os rótulos do Frontend descrevem atividade aproximada, não desconexão comprovada. **Aceite:** estados documentados no schema; usuário inativo com heartbeat recente não é marcado desconectado; limite aprovado testado por máquina.
+**Trabalho restante:** se o produto precisar afirmar conectividade do Agent, definir heartbeat/received_at e identidade por máquina, separados da inatividade de uso. **Impacto:** os rótulos atuais descrevem estado inferido da última leitura, não conexão de rede comprovada. **Aceite:** regra aprovada e documentada; Agent inativo com sinal de presença recente não é classificado como desconectado; teste por máquina. Não atribuir esse cálculo ao Frontend.
 
-### BE-11 — Disponibilizar Tasks atribuídas ao Agent autenticado
+### BE-11 — Tasks atribuídas ao Agent (resolvido localmente)
 
-**Status:** Pendente. **Prioridade:** P1. **Responsável:** Backend e Agent. **Issue:** funcionalidade adicionada ao Agent pela PR #144; issue Backend específica não identificada. **Evidências:** [tasks.py](../../backend/app/routers/tasks.py), [AppConfig.cs](../../agent/Config/AppConfig.cs), [ApiClient.cs](../../agent/Services/ApiClient.cs).
+**Estado:** Rota do Backend e consumo pelo Agent presentes no checkout. **Evidências:** [tasks.py](../../backend/app/routers/tasks.py), [AppConfig.cs](../../agent/Config/AppConfig.cs) e [ApiClient.cs](../../agent/Services/ApiClient.cs).
 
-O Agent chama GET /tasks/my-tasks com token de Agent. O Backend oferece GET /tasks/ para gestor e GET /tasks/{task_id}; não há lista para colaborador autenticado. O caminho my-tasks é interpretado como UUID pela rota de item.
+GET /tasks/my-tasks é declarado antes de /{task_id}, exige token de Agent e retorna apenas Tasks atribuídas ao colaborador do token dentro do gestor dele. O Agent configurado chama esse caminho e desserializa id, title e description. A implementação inclui o escopo necessário no código.
 
-**Trabalho restante:** definir resposta mínima e regra de atribuição; implementar listagem autenticada pelo token do Agent e alinhar o cliente ao caminho/schema aprovados. **Impacto:** o gestor cria e atribui Tasks, mas essa atribuição não chega à bandeja do Agent. **Aceite:** listar somente Tasks atribuídas ao colaborador do token; testar equipe cruzada, lista vazia, token ausente/expirado e token de gestor.
+**Reclassificação:** BE-11 sai da lista de trabalho ativo; código e testes existentes foram inspecionados, mas os testes do Backend/Agent não foram executados nesta revisão. A integração ponta a ponta publicada continua dependente de FE-01 e não é reaberta como lacuna de rota local.
 
 ### BE-12 — Alinhar ingestão de TaskId e homologar analytics por Task
 
@@ -143,7 +145,8 @@ O Frontend valida o contrato, apresenta primeiro/último registro e o instante `
 ## Mapeamento dos registros anteriores
 
 - BE-01 e BE-02 anteriores: resolvidos no código local pelo PR #148; removidos da lista ativa. O PR #148 também fecha a Issue #137.
-- BE-03 a BE-10: IDs preservados e status reavaliado no código atual; BE-06 recebeu idempotência parcial no PR #163.
+- BE-03 a BE-10: IDs preservados e status reavaliado contra o código local; BE-06 e BE-07 foram resolvidos localmente; BE-08 permanece ativo apenas para homologação integral; BE-10 foi melhorado, mas não comprova presença de rede.
+- BE-11: lista autenticada do Agent existe no Backend e é consumida pelo Agent; saiu da lista ativa após inspeção do checkout.
 - AG-02: consolidado em BE-11.
 - AG-03 e I-01: consolidados em BE-06 (idempotência) e BE-12 (TaskId e analytics).
 - ANALYTICS-140: consolidado em BE-12 e FE-02.

@@ -1,71 +1,85 @@
 # Funcionalidades do Frontend
 
-Inventário do comportamento observável em **10/12/2026**, branch local `main`, commit inicial auditado `688c03fcc36ae850269c273b4ead4d27a33ea30f`. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada. O estado anterior a 04/12 está preservado em [Alterações](ALTERACOES.md).
+Inventário do comportamento observado no commit-base 5aa0947e8bc580e0c8c5158f0704edba9b2469dd (10/12/2026). “Implementado” descreve o código deste Frontend e não representa, sozinho, homologação com serviço publicado nem atendimento integral de um requisito do sistema.
 
-## Login e sessão
+## Autenticação e código de associação
 
-**Estado:** implementado no Frontend; homologação real pendente.
+**Estado:** interface e fluxo de sessão implementados; homologação real pendente.
 
-Cadastro e login consultam a API. Após login, o Frontend valida a identidade do gestor em /auth/me, armazena o JWT em sessionStorage e protege as páginas. Logout remove a sessão. Resposta 401 limpa a sessão; 403 mostra falta de permissão sem expirar o gestor. O perfil validado fornece o código de associação de seis dígitos, preservando zeros à esquerda.
+O gestor pode criar conta e entrar. O Frontend envia credenciais, valida o token e consulta GET /auth/me antes de liberar as rotas protegidas. A sessão é armazenada em sessionStorage e termina no logout ou quando a sessão atual recebe 401. Login e cadastro abandonados são cancelados e respostas tardias não reabrem a sessão.
 
-O código pode ser exibido e copiado pelo gestor. A associação ponta a ponta ainda depende do Agent chamar o contrato atual do Backend. O token de gestor não substitui o token de Agent. Veja [FE-01](PENDENCIAS_FRONTEND.md#fe-01--homologar-sessão-e-operações-de-equipe-com-api-real) e a tabela de dependências em [Pendências Backend](PENDENCIAS_BACKEND.md#dependências-externas-que-não-são-tarefas-do-backend).
+O perfil autenticado fornece um código de associação de seis dígitos, que pode ser copiado. O código é usado pelo Agent Desktop. O Frontend não associa diretamente colaboradores, não recupera senha e não aceita token do Agent como sessão web.
 
 ## Dashboard
 
-**Estado:** dados diários e realtime implementados; jornada e resumo por Task integrados ao contrato local do Backend e habilitados por ambiente; homologação real pendente.
+**Estado:** resumo diário, catálogo, realtime e filtros integrados; Attendance e resumo por Task integrados ao contrato local e desligados por padrão; API publicada ainda não homologada.
 
-O Painel consulta resumo diário, equipe, estado de atividade e código do gestor. `GET /dashboard/attendance` fornece primeiro e último registro por colaborador e o instante de atualização `as_of`; `GET /dashboard/tasks-summary` fornece segundos agregados por Task e colaboradores. As duas chamadas são autenticadas e controladas por flags independentes. O botão Atualizar também renova a jornada e o resumo por Task. Filtros de data e colaborador afetam as fontes compatíveis; `task_id` afeta somente o resumo por Task. A data atual usa `VITE_BUSINESS_TIMEZONE` (padrão `America/Sao_Paulo`), que deve corresponder ao Backend, independente do fuso do navegador. O Dashboard não descreve primeiro/último registro como entrada, saída ou jornada concluída.
+O Painel combina resumo por categoria, catálogo de colaboradores, atividade realtime, filtro por data/colaborador e catálogo/filtro por Task. A atualização manual atualiza as fontes habilitadas. Métricas e realtime são consultados em ciclo; catálogos são renovados em ciclo mais longo. Aba oculta pausa polling e a retomada atualiza os dados.
 
-Os cards de jornada e resumo por Task distinguem carregamento, falha, vazio e valores válidos; quando a flag correspondente está desligada, indicam indisponibilidade por configuração do ambiente. MSW pode mostrar apenas demonstração. Produtividade e timeline por Task continuam indisponíveis porque não há contratos nem regras aprovadas. O Frontend não converte atividade por categoria em produtividade nem estima duração a partir de snapshots realtime. A integração local está pronta; a comprovação contra uma API implantada permanece em [FE-01/FE-02](PENDENCIAS_FRONTEND.md).
+- GET /dashboard/summary retorna duração diária por colaborador/categoria.
+- GET /activities/realtime retorna o estado calculado no Backend.
+- GET /dashboard/attendance retorna primeiro e último registro do dia e as_of; exige VITE_ENABLE_ATTENDANCE=1.
+- GET /dashboard/tasks-summary retorna duração registrada agregada por Task e atividade sem Task; exige VITE_ENABLE_TASK_ANALYTICS=1.
+
+**Estados alternativos:** carregando, falhas por fonte, retry, resposta vazia, card indisponível por flag, filtros sem resultado e dados preservados com aviso de desatualização. O filtro Task fica disponível quando o catálogo analítico foi carregado com sucesso, ainda que o resumo atual falhe.
+
+**Limites:** flag desligada significa consulta não solicitada. Realtime sem entrada é “Sem dados”, não “offline”. Attendance não é jornada formal. Tempo registrado não é produtividade. Ausência de atividade não prova ausência de trabalho. Produtividade e timeline não têm contrato implementado.
 
 ## Colaboradores
 
-**Estado:** lista da equipe do gestor e última atividade aproximada integradas.
+**Estado:** leitura de catálogo e realtime implementada; integração real externa pendente de homologação.
 
-A tela combina /users/ autenticado com /activities/realtime, permite filtrar pessoas e aplicações e apresenta tabela ou cards conforme a largura. Falha parcial mantém a informação disponível e identifica a fonte indisponível.
+A tela consulta usuários e as últimas informações de atividade da equipe do gestor, permitindo pesquisar e filtrar por nome, status e idade da atividade. A lista pode mostrar cartão ou tabela conforme a largura da tela. A atualização manual consulta novamente as fontes.
 
-online, ausente e offline são rótulos calculados pelo Backend a partir de atividade; não comprovam conexão da máquina ou do Agent. Pessoa sem leitura recente aparece como “Sem dados”. Consulte [BE-10](PENDENCIAS_BACKEND.md#be-10--separar-inatividade-de-conexão-do-agent) e [BE-14](PENDENCIAS_BACKEND.md#be-14--fornecer-resumo-diário-de-primeiro-e-último-registro).
+**Estados alternativos:** carregamento, catálogo vazio, erro de uma fonte, sem dados realtime para uma pessoa e última resposta válida preservada com indicação de desatualização.
+
+**Limites:** a tela não cria usuário nem completa associação do Agent. Os rótulos online, ausente e offline são recebidos do Backend. “Sem dados” não equivale a desconectado, inativo ou sem trabalho.
 
 ## Tasks
 
-**Estado:** CRUD autenticado e atribuição da equipe implementados; monitoramento pelo Agent e analytics reais não homologados.
+**Estado:** CRUD autenticado e atribuição de IDs de colaboradores da equipe implementados localmente; integração ponta a ponta com Agent não homologada.
 
-A tela lista, cria, edita e remove Tasks pelo CRUD do Backend. O formulário consulta /users/ com Bearer e valida UUIDs antes de oferecer atribuições; o Backend confirma a equipe ao salvar. Busca e ordenação são locais à lista. Atribuição não inicia captura nem garante que o Agent receba a Task.
+A lista permite criar, buscar, ordenar, editar, atribuir colaboradores e excluir Tasks. O formulário usa GET /users/ autenticado para oferecer pessoas da equipe. Os IDs precisam ser UUIDs e o Backend valida o escopo novamente. Respostas de salvamento atualizam a lista; erros mantêm o contexto e o rascunho quando aplicável.
 
-Com VITE_USE_MOCKS=true em desenvolvimento, o CRUD demonstrativo persiste apenas em memória. Tarefas e analytics do MSW não são dados da API real. A consulta de Tasks pelo Agent ainda depende de Backend/Agent (BE-11). O Backend aceita `task_id` opcional tanto em `POST /activities/` quanto em `POST /activities/sync`; o DTO `ActivityLogCreateDto` atual do Agent não envia `TaskId`, então essa integração depende de mudança no Agent e de homologação ponta a ponta (BE-12).
+A interface avisa antes de abandonar alterações não salvas. Logout e expiração limpam a sessão mesmo diante de um rascunho. Excluir Task não inicia nem encerra captura no Agent; atribuir uma pessoa também não significa que ela iniciou monitoramento.
 
-## Configurações
-
-**Estado:** leitura de valores globais; edição protegida por opt-in operacional.
-
-A tela lê intervalo de captura e limite de inatividade em `/config/`. Exige valores inteiros positivos, sinaliza alterações não salvas, permite restaurar valores e protege navegação e fechamento enquanto há rascunho. As gravações ficam desativadas por padrão; um build autorizado pode habilitá-las com `VITE_ENABLE_SETTINGS_WRITES=1`. O endpoint é global e o Backend observado não exige JWT nem aplica escopo de gestor. O realtime ainda usa limites próprios; salvar `idle_timeout_seconds` não garante mudança do status recebido. A autorização no servidor e a aplicação efetiva do limite seguem pendentes da issue #156.
-
-O contrato atual é global; política de autorização e integração do limite com o realtime continuam pendentes: [BE-05](PENDENCIAS_BACKEND.md#be-05--aplicar-o-limite-salvo-de-inatividade-ao-realtime) e [BE-13](PENDENCIAS_BACKEND.md#be-13--definir-acesso-a-configurações-e-categorias).
+O cliente demonstrativo mantém alterações em memória. O Agent local não envia o campo task_id no DTO de atividade atual, apesar de o Backend aceitar vínculo na ingestão; isso permanece dependência externa.
 
 ## Relatórios
 
-**Estado:** exportação diária de resumo por categoria; requisitos de relatório completo permanecem parciais.
+**Estado:** exportação diária CSV/PDF do resumo por categoria implementada; relatório amplo previsto nos requisitos permanece parcial.
 
-A página filtra por data e, quando /users/ responde, por colaborador. Permite atualizar manualmente o catálogo de usuários; um filtro removido só é limpo após resposta válida e o aviso é não intrusivo. Exporta CSV ou PDF via endpoints de resumo diário e verifica status, MIME e conteúdo não vazio antes de iniciar o download.
+A tela permite escolher data, selecionar colaborador quando a lista de usuários está disponível e exportar CSV ou PDF. Se a lista falha, a falha é indicada e a exportação geral continua disponível. Um filtro removido só é limpo depois de confirmação da fonte válida. O cliente verifica HTTP e MIME; a interface trata progresso, falha e confirmação do download.
 
-O CSV contém username, category e total_seconds; o Backend aplica sanitização básica contra Formula Injection. O PDF contém data, total por colaborador e duração por categoria; seu título ainda depende de ajuste em BE-08. Não são relatórios por intervalo, Task, aplicação, jornada ou hora extra.
+O CSV contém usuário, categoria e segundos registrados. O PDF apresenta o resumo diário por colaborador/categoria. O Backend já usa o título **“Resumo diario por colaborador e categoria - {data}”** e descreve **“Tempo registrado no dia (horas), por colaborador e categoria.”** Isso corrige a inconsistência antiga relacionada ao título; a semântica revisada está registrada em [BE-08](PENDENCIAS_BACKEND.md#be-08--corrigir-segurança-e-semântica-das-exportações).
 
-## Acessibilidade e responsividade
+**Limites:** não há consulta geral por intervalo, produtividade, jornada formal, hora extra nem timeline. Relatórios locais simulados não comprovam que arquivos reais do Backend estejam corretos ou isolados por gestor.
 
-**Estado:** cobertura automatizada documentada; validação humana pendente.
+## Configurações
 
-O layout suporta menu móvel, navegação por teclado, foco visível, labels, estados anunciáveis, tabelas adaptáveis e movimento reduzido. axe-core e Playwright cobrem cenários listados em [Testes](TESTES.md). Leitor de tela, zoom nativo e matriz de navegadores/dispositivos ainda não foram homologados: [FE-03](PENDENCIAS_FRONTEND.md#fe-03--validar-acessibilidade-manual-e-navegadores-alvo).
+**Estado:** leitura das configurações globais implementada; escrita depende de opt-in do build e decisão de autorização do Backend.
 
-A aplicação não tem manifest ou service worker de produto. A visão chama o Dashboard de PWA, enquanto a diretriz de responsividade diz que ele não é instalável. A divergência está em [FE-04](PENDENCIAS_FRONTEND.md#fe-04--resolver-o-requisito-conflitante-de-pwa).
+A tela apresenta capture_interval_seconds e idle_timeout_seconds. Quando VITE_ENABLE_SETTINGS_WRITES=1, permite enviar atualização para PUT /config/. O padrão é leitura. A rota é global e o Backend local atual não exige autenticação; a flag é uma proteção operacional da interface e não concede nem substitui autorização. O Frontend não edita dias/horários/carga horária por colaborador. O Backend ainda não aplica o limite de inatividade salvo ao status realtime.
 
-## Requisitos relacionados
+## Tema, navegação e responsividade
 
-| Área                      | Requisitos relacionados                         | Estado técnico observado                                                                               |
-| ------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Autenticação e associação | RF-02, RF-03; CA-01                             | Sessão do gestor e código no perfil implementados; associação do Agent não homologada                  |
-| Colaboradores             | RF-05, RF-16                                    | Lista escopada por gestor; conexão real do Agent não comprovada                                        |
-| Tasks                     | RF-06, RF-07, RF-08, RF-09, RF-11               | CRUD e atribuições implementados; seleção pelo Agent e registro de Task nas atividades ausentes        |
-| Configurações             | RF-20, RF-21                                    | Valores globais; configuração de jornada não disponível e limite não governa realtime                  |
-| Dashboard e relatórios    | RF-22, RF-24, RF-25, RF-27, RF-28; CA-07, CA-10 | Resumo/exportação diária parciais; agregação por Task, jornada, timeline e períodos completos ausentes |
+A interface oferece tema claro/escuro e rotas por hash. As telas são carregadas sob demanda; rotas protegidas exigem sessão validada. O menu se adapta a telas menores. Há estilos para foco e movimento reduzido e verificações automatizadas de acessibilidade. A validação manual com leitores de tela e navegadores/dispositivos adicionais continua pendente.
 
-Os documentos de [requisitos](../../requisitos/README.md) descrevem o esperado, não comprovam que o critério foi atendido. Contratos efetivamente consumidos estão em [Contratos da API](CONTRATOS_API.md).
+## Matriz resumida de requisitos
+
+A matriz detalhada está em [Rastreabilidade](RASTREABILIDADE.md). A classificação para o escopo do Frontend é:
+
+| Área                                 | Requisitos oficiais                            | Estado observado                                                                                                             |
+| ------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Login e perfil                       | RF-02, RF-03; CA-01                            | Tela de acesso e código implementados; associação ponta a ponta pertence ao Agent e não está homologada.                     |
+| Colaboradores                        | RF-05, RF-16; CA-01/04                         | Catálogo e status recebidos da API; criação/associação e conectividade real dependem de serviços externos.                   |
+| Tasks                                | RF-06; CA-02                                   | CRUD e atribuição no gestor implementados. RF-07 a RF-11 descrevem fluxos do Agent, não implementados por esta interface.    |
+| Atividade e presença                 | RF-13, RF-14, RF-15, RF-16, RF-19; CA-03/04/05 | Frontend exibe respostas recebidas; coleta e sincronização são responsabilidades externas.                                   |
+| Configurações, jornada e inatividade | RF-20, RF-21; CA-06                            | Configurações globais parciais; jornada por pessoa não tem contrato e limite salvo ainda não governa realtime.               |
+| Horas extras                         | RF-22; CA-06                                   | Sem cálculo/contrato no Frontend.                                                                                            |
+| Consultas e relatórios               | RF-23, RF-24, RF-25; CA-07                     | Resumo e exportação diária por categoria parciais; relatório completo por período e Task ainda não existe.                   |
+| Histórico TXT                        | RF-26; CA-08                                   | Fluxo da System Tray do Agent, fora do Frontend web.                                                                         |
+| Dashboard analítico                  | RF-27; RN-19; CA-10                            | Resumo por Task e Attendance integrados em código, com flags independentes desligadas por padrão; homologação real pendente. |
+| Privacidade e segurança              | RNF-03 a RNF-10; CA-09                         | Controles do cliente documentados, com dependências essenciais de Backend/infraestrutura.                                    |
+
+O código atual não apresenta primeiro e último registro como entrada/saída formal, nem chama duração registrada de produtividade comprovada. Consulte [Rastreabilidade](RASTREABILIDADE.md), [Segurança](SEGURANCA.md) e [Pendências](PENDENCIAS_FRONTEND.md).

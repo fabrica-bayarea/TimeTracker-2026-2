@@ -2,7 +2,31 @@
 
 Este documento registra a execução atual e sua baseline. Resultados anteriores foram preservados como histórico em [Alterações](ALTERACOES.md).
 
-## Execução atual — correções residuais, 10/12/2026
+## Execução desta consolidação documental — 10/12/2026
+
+**Base de código:** branch main, commit 5aa0947e8bc580e0c8c5158f0704edba9b2469dd; checkout limpo antes da documentação. **Ambiente:** Windows, Node.js 24.22.3, npm 11.19.1, Chromium do Playwright. **Escopo:** somente Markdown foi editado; nenhuma chamada de API real foi feita.
+
+| Verificação                               | Resultado observado                                                                                                  | Status                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| npm.cmd ci                                | 486 pacotes instalados/auditados; 0 vulnerabilidades; lockfile inalterado                                            | Aprovado                              |
+| npm.cmd run lint                          | Passou                                                                                                               | Aprovado                              |
+| npm.cmd run format:check                  | A primeira execução encontrou 11 Markdown novos/atualizados; após formatar esses documentos, a execução final passou | Aprovado na execução final            |
+| npm.cmd run typecheck                     | Passou                                                                                                               | Aprovado                              |
+| npm.cmd run test:coverage                 | 466 testes em 72 arquivos; 0 falhas ou ignorados                                                                     | Aprovado                              |
+| Statements / branches / functions / lines | 93,53% / 91,10% / 94,78% / 96,19%                                                                                    | Aprovado; thresholds atuais cumpridos |
+| npm.cmd run build                         | Passou; bundle principal 178,42 kB (56,95 kB gzip)                                                                   | Aprovado                              |
+| npm.cmd run test:bundle                   | 6 aprovados                                                                                                          | Aprovado                              |
+| npm.cmd run test:independent              | 7 verificações do runner e 15 smoke tests simulados passaram                                                         | Aprovado                              |
+| npm.cmd run test:e2e, via check:full      | 38 aprovados; 7 cenários de API real ignorados                                                                       | Aprovado localmente                   |
+| npm.cmd audit / npm.cmd audit --omit=dev  | 0 vulnerabilidades em cada consulta                                                                                  | Aprovado                              |
+| npm.cmd run check:full                    | Passou após a formatação Markdown                                                                                    | Aprovado                              |
+| Homologação contra API real               | 7 cenários não executados porque faltam API/URL autorizada, ambiente descartável e credenciais                       | Pendente externo                      |
+
+O primeiro check:full interrompeu em format:check. O Prettier foi aplicado apenas aos documentos Markdown sinalizados; o fluxo completo reexecutado passou. npm ci emitiu avisos de depreciação transitiva e de scripts opcionais de esbuild/msw não aprovados pela política local. A instalação, build e suítes terminaram sem erro; nenhuma dependência ou lockfile foi alterado.
+
+check:full executa lint, formatação, typecheck, cobertura, build, verificação do bundle, smoke tests independentes e Playwright local. O build reproduzido pelo runner E2E gerou bundle principal de 178,24 kB (56,87 kB gzip). Os casos locais usam API interceptada ou simulada; não comprovam autorização, CORS, TLS, persistência ou isolamento de dados em servidor real.
+
+## Execução anterior — correções residuais no commit fe0eac8 (histórica)
 
 **Branch/commit:** `main` / inicial e final `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`; sem commit criado. **Ambiente:** Windows, Node.js 24.22.3, npm 11.19.1, Chromium do Playwright. Checkout estava limpo antes das alterações. `npm ci` instalou 486 pacotes, auditou 487 e encontrou 0 vulnerabilidades; lockfile não foi alterado.
 

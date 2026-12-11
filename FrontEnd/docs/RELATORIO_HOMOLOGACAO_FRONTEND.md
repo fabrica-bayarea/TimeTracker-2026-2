@@ -1,8 +1,31 @@
 # Relatório de homologação do Frontend — TimeTracker 2026.2
 
-**Rodada residual atual:** 10/12/2026. **Branch/commit auditado:** `main` / `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`. **Pacote:** `timetracker-dashboard@1.1.0`. Checkout limpo no início; commit não criado.
+**Rodada de código funcional anterior (histórica):** 10/12/2026. **Branch/commit auditado:** `main` / `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`. **Pacote:** `timetracker-dashboard@1.1.0`. Checkout limpo no início; commit não criado. A consolidação documental atual usa a base `5aa0947e8bc580e0c8c5158f0704edba9b2469dd` e não substitui esse registro.
 
-## Relatório residual — 10/12/2026
+## Consolidação documental — 10/12/2026
+
+### Resumo e escopo
+
+Base de código: branch `main`, commit `5aa0947e8bc580e0c8c5158f0704edba9b2469dd`; checkout limpo. Foram revisados README, arquitetura, contratos, funcionalidades, rastreabilidade, guias, segurança, operação, testes e pendências. A escrita ficou restrita a `FrontEnd/`; nenhum código funcional, dependência, lockfile, Backend, Agent, requisito, raiz ou workflow foi alterado.
+
+### Evidências
+
+- `npm.cmd ci`: 486 pacotes; 0 vulnerabilidades; lockfile inalterado. A instalação avisou que os scripts opcionais de esbuild/msw não foram aprovados pela política local; build e testes concluíram.
+- `npm.cmd run check:full`: aprovado depois de formatar somente os Markdown. Incluiu lint, Prettier, typecheck, 466 Vitest em 72 arquivos, build, 6 testes de bundle, 7 verificações do runner real, 15 smoke tests simulados e Playwright com 38 aprovados/7 reais ignorados.
+- Cobertura: 93,53% statements, 91,10% branches, 94,78% functions e 96,19% lines.
+- Build principal: 178,42 kB (56,95 kB gzip); build E2E: 178,24 kB (56,87 kB gzip).
+- `npm.cmd audit` e `npm.cmd audit --omit=dev`: zero vulnerabilidades.
+- A homologação de API real não foi executada: 7 cenários foram ignorados pelas proteções opt-in, sem acesso a serviço externo.
+
+### Inconsistências e limites
+
+O PDF atual usa título/descrição compatíveis com resumo diário por colaborador/categoria; testes locais do Backend existem, mas não foram executados nesta auditoria. BE-08 permanece ativa até homologação de autorização e conteúdo reais. Attendance e resumo por Task estão integrados em código e desligados por padrão. Jornada formal, horas extras, produtividade e timeline continuam sem contrato. Issues #141 está aberta; #156 e #157 estão em Backlog. Mermaid foi revisado estaticamente, pois não havia parser instalado.
+
+### Parecer
+
+A documentação está organizada para entrega e onboarding, com limitações externas claramente registradas. A homologação externa e a decisão sobre PWA continuam pendentes. Nenhum PR foi aberto.
+
+## Relatório residual de código — commit fe0eac8 (histórico)
 
 ### Resumo e escopo
 

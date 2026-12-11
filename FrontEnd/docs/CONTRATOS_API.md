@@ -1,101 +1,187 @@
 # Contratos da API usados pelo Frontend
 
-Este documento foi revalidado em **10/12/2026** contra o Backend local, branch `main`, commit inicial `688c03fcc36ae850269c273b4ead4d27a33ea30f`. As notas de datas anteriores são históricas. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) e [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md) para resultados desta execução.
+Contratos conferidos em 10/12/2026 contra src/shared/api/api.js, contracts.js, validators.js e os routers/schemas locais do Backend no commit-base 5aa0947e8bc580e0c8c5158f0704edba9b2469dd. O Frontend não acessa o banco diretamente. Os exemplos abaixo são fictícios e servem para ilustrar formato; não são dados de homologação.
 
 ## Convenções
 
-- “Backend implementado” significa que a rota está declarada no código atual do checkout.
-- “Consumido” indica que api.js chama essa rota em produção. Chamadas do cliente MSW não contam como integração de produção.
-- O cliente valida formatos relevantes em validators.js e envia Bearer nas operações marcadas como autenticadas.
-- `VITE_API_URL` vazio usa `http://localhost:8000` em desenvolvimento e same-origin no build de produção. Um valor configurado pode ser uma URL HTTP(S) absoluta sem credenciais, query ou fragmento, ou um caminho iniciado por `/`; configuração inválida gera erro local antes de enviar `fetch`. Barras finais são removidas. Em uma página HTTPS, uma base HTTP é bloqueada antes da requisição para evitar mixed content; API HTTP permanece disponível em desenvolvimento local HTTP.
-- `VITE_BUSINESS_TIMEZONE` deve corresponder a `BUSINESS_TIMEZONE` no Backend. O padrão é `America/Sao_Paulo`; o Frontend valida fusos IANA antes de montar a aplicação e compara o valor com o timezone de Attendance e TaskSummary.
-- As rotas privadas de gestores validam JWT/audiência e escopam usuários, atividades, resumo, exportações e Tasks pelo gestor. Isso foi implementado localmente pelo PR #148, mas não foi homologado contra ambiente real nesta auditoria.
-- `/config/*` é uma exceção: o cliente envia Bearer, mas os routers atuais do Backend não exigem token nem escopam a configuração. A UI mantém PUT desabilitado por padrão; `VITE_ENABLE_SETTINGS_WRITES=1` é opt-in operacional para ambiente autorizado e não substitui autorização do servidor.
+- “Autenticado” indica Bearer JWT de gestor no cliente e dependência de identidade no router do Backend. Isso não prova autorização de um ambiente publicado.
+- POST /auth/register e POST /auth/login são públicos. GET /auth/me valida token de gestor.
+- GET/PUT /config/ é global no Backend local e não exige autenticação ou escopo. O cliente envia Bearer, mas o header não protege a rota.
+- Datas de filtro usam AAAA-MM-DD. Attendance e resumo por Task retornam timezone; VITE_BUSINESS_TIMEZONE precisa coincidir com BUSINESS_TIMEZONE.
+- Campos documentados como opcionais aceitam omissão conforme schema; campos nulláveis aceitam null quando indicado. Validadores do Frontend podem exigir o subconjunto utilizado pela interface.
+- As rotas analíticas implementadas no Backend são consultadas somente quando a flag correspondente está em 1. As flags vêm desligadas no .env.example.
 
-## Endpoints consumidos
+## Endpoints do Frontend
 
-| Método e caminho             | Autenticação no Backend            | Parâmetros/payload                                               | Resposta validada                                                     | Consumidor                                  | Estado                                                               |
-| ---------------------------- | ---------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
-| POST /auth/register          | Pública                            | JSON {email, password}                                           | ManagerOut: id, email, created_at                                     | AuthPage                                    | Backend implementado; consumido                                      |
-| POST /auth/login             | Pública                            | JSON {email, password}                                           | Token: access_token, token_type, expires_in                           | AuthPage                                    | Backend implementado; consumido                                      |
-| GET /auth/me                 | Bearer de gestor                   | Sem parâmetros                                                   | Perfil do gestor, incluindo association_code de 6 dígitos             | ManagerSession, código de associação        | Backend implementado; consumido                                      |
-| GET /users/                  | Bearer de gestor                   | Sem parâmetros                                                   | Lista de UserOut; uso em Tasks exige UUID, username e full_name       | Dashboard, Colaboradores, Relatórios, Tasks | Backend implementado; gestor-escopado                                |
-| GET /activities/realtime     | Bearer de gestor                   | Sem parâmetros                                                   | Lista de RealtimeEntry                                                | Dashboard, Colaboradores                    | Backend implementado; gestor-escopado                                |
-| GET /dashboard/summary       | Bearer de gestor                   | date obrigatório; username opcional                              | DailySummaryResponse: date e usuários com total_seconds e by_category | Dashboard                                   | Backend implementado; gestor-escopado                                |
-| GET /dashboard/tasks-summary | Bearer de gestor                   | date obrigatório; username e task_id opcionais                   | TaskSummaryResponse; validado por validTaskSummary                    | Dashboard                                   | Backend e cliente integrados; flag por ambiente; API real pendente   |
-| GET /dashboard/attendance    | Bearer de gestor                   | date obrigatório; username opcional                              | AttendanceResponse; validado por validAttendance                      | Dashboard                                   | Backend e cliente integrados; flag por ambiente; API real pendente   |
-| GET /dashboard/export/csv    | Bearer de gestor                   | date obrigatório; username opcional                              | CSV, MIME text/csv                                                    | Relatórios                                  | Backend implementado; gestor-escopado; sanitização básica no Backend |
-| GET /dashboard/export/pdf    | Bearer de gestor                   | date obrigatório; username opcional                              | PDF, MIME application/pdf                                             | Relatórios                                  | Backend implementado; gestor-escopado; título requer ajuste BE-08    |
-| GET /config/                 | Rota atual sem autenticação/escopo | Sem parâmetros                                                   | SystemSettingsOut                                                     | Configurações                               | Backend implementado globalmente; cliente envia Bearer               |
-| PUT /config/                 | Rota atual sem autenticação/escopo | JSON com capture_interval_seconds e idle_timeout_seconds         | SystemSettingsOut                                                     | Configurações                               | Backend implementado globalmente; cliente envia Bearer               |
-| GET /tasks/                  | Bearer de gestor                   | Sem parâmetros                                                   | Lista de TaskResponse                                                 | Tasks, filtro por Task no Dashboard         | Backend implementado; gestor-escopado                                |
-| GET /tasks/{task_id}         | Bearer de gestor                   | UUID no caminho                                                  | TaskResponse                                                          | Cliente api.getTask                         | Backend implementado; gestor-escopado                                |
-| POST /tasks/                 | Bearer de gestor                   | TaskCreate: title, description opcional, collaborator_ids UUID[] | TaskResponse; HTTP 201                                                | Tela de Tasks                               | Backend implementado; gestor-escopado                                |
-| PUT /tasks/{task_id}         | Bearer de gestor                   | TaskUpdate parcial: title, description, collaborator_ids         | TaskResponse                                                          | Tela de Tasks                               | Backend implementado; gestor-escopado                                |
-| DELETE /tasks/{task_id}      | Bearer de gestor                   | UUID no caminho                                                  | HTTP 204 sem corpo                                                    | Tela de Tasks                               | Backend implementado; gestor-escopado                                |
+| Método e caminho             | HTTP (sucesso; erros esperados) | Autenticação/escopo no Backend local        | Parâmetros ou payload                          | Resposta usada            | Consumidor/estado                                                                         |
+| ---------------------------- | ------------------------------- | ------------------------------------------- | ---------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
+| POST /auth/register          | 201; 409; 422; 503              | Público                                     | JSON ManagerCreate                             | ManagerOut                | AuthPage; consumido                                                                       |
+| POST /auth/login             | 200; 401; 422                   | Público                                     | JSON LoginRequest                              | Token                     | AuthPage; consumido                                                                       |
+| GET /auth/me                 | 200; 401; 503                   | Bearer de gestor                            | Sem parâmetro                                  | ManagerProfileOut         | ManagerSession/código de associação; consumido                                            |
+| GET /users/                  | 200; 401                        | Bearer de gestor; equipe do gestor          | Sem parâmetros                                 | UserOut[]                 | Dashboard, Colaboradores, Relatórios e Tasks; consumido                                   |
+| GET /activities/realtime     | 200; 401                        | Bearer de gestor; equipe do gestor          | Sem parâmetros                                 | RealtimeEntry[]           | Dashboard e Colaboradores; consumido                                                      |
+| GET /dashboard/summary       | 200; 401; 422                   | Bearer de gestor; equipe do gestor          | date obrigatório; username opcional            | DailySummaryResponse      | Dashboard; consumido                                                                      |
+| GET /dashboard/attendance    | 200; 401; 422                   | Bearer de gestor; equipe do gestor          | date obrigatório; username opcional            | AttendanceResponse        | Dashboard; cliente/Backend presentes, flag 0 por padrão, API externa não homologada       |
+| GET /dashboard/tasks-summary | 200; 401; 422                   | Bearer de gestor; equipe do gestor          | date obrigatório; username e task_id opcionais | TaskSummaryResponse       | Dashboard; cliente/Backend presentes, flag 0 por padrão, API externa não homologada       |
+| GET /dashboard/export/csv    | 200; 401; 422                   | Bearer de gestor; equipe do gestor          | date obrigatório; username opcional            | CSV, MIME text/csv        | Relatórios; título/conteúdo do PDF não se aplica                                          |
+| GET /dashboard/export/pdf    | 200; 401; 422                   | Bearer de gestor; equipe do gestor          | date obrigatório; username opcional            | PDF, MIME application/pdf | Relatórios; título/descrição do PDF corrigidos no código local, homologação real pendente |
+| GET /config/                 | 200                             | Sem autenticação ou escopo no Backend atual | Sem parâmetros                                 | SystemSettingsOut         | Configurações; leitura consumida                                                          |
+| PUT /config/                 | 200; 422                        | Sem autenticação ou escopo no Backend atual | SystemSettingsUpdate                           | SystemSettingsOut         | Configurações; UI e cliente somente gravam com opt-in; risco externo permanece            |
+| GET /tasks/                  | 200; 401                        | Bearer de gestor; Tasks do gestor           | Sem parâmetros                                 | TaskResponse[]            | Tasks e filtro analítico; consumido                                                       |
+| GET /tasks/{task_id}         | 200; 401; 404; 422              | Bearer de gestor; item do gestor            | task_id UUID no path                           | TaskResponse              | Método existente no cliente; detalhe pode ser chamado fora da tela principal              |
+| POST /tasks/                 | 201; 401; 422                   | Bearer de gestor; valida equipe             | TaskCreate                                     | TaskResponse              | Tasks; consumido                                                                          |
+| PUT /tasks/{task_id}         | 200; 401; 404; 422              | Bearer de gestor; valida item/equipe        | task_id UUID; TaskUpdate parcial               | TaskResponse              | Tasks; consumido                                                                          |
+| DELETE /tasks/{task_id}      | 204; 401; 404; 422              | Bearer de gestor                            | task_id UUID                                   | Sem corpo                 | Tasks; consumido                                                                          |
 
-## Payloads e respostas relevantes
+Os códigos listados são respostas de sucesso e erros esperados documentados ou gerados por autenticação/validação nas rotas locais. Um erro 5xx inesperado pode ocorrer por falha de serviço ou infraestrutura e não é um contrato de resposta funcional. Parâmetros de query e UUIDs inválidos normalmente resultam em 422.
 
-### Autenticação do gestor
+## Autenticação e perfil do gestor
 
-Cadastro e login recebem email e password em JSON. O Backend normaliza email; a senha de cadastro deve ter ao menos 8 caracteres e obedecer ao limite em bytes do schema. Cadastro retorna somente o perfil básico; não cria sessão no Frontend. Login retorna access_token, token_type e expires_in. O Frontend valida /auth/me antes de considerar a sessão pronta.
+Cadastro e login usam {email, password}. O schema de cadastro normaliza email e exige senha com pelo menos oito caracteres, limitada pelo máximo em bytes UTF-8 configurado no Backend. Cadastro retorna id UUID, email e created_at, mas não inicia sessão. Login devolve access_token, token_type e expires_in; o Frontend valida o formato do JWT e chama /auth/me antes de estabelecer a identidade.
 
-GET /auth/me exige JWT de gestor e inclui association_code como string de seis dígitos. A string preserva zeros à esquerda. Os tokens de gestor e Agent têm audiências diferentes; o Frontend web não usa token de Agent.
+Exemplo fictício de requisição:
 
-### Equipe e atividade
+    {
+      "email": "gestor@example.invalid",
+      "password": "Exemplo-ficticio-123"
+    }
 
-GET /users/ retorna colaboradores filtrados pela identidade do gestor. O Frontend valida os registros usados em Tasks por UUID; uma resposta inválida ou sem consulta autenticada bloqueia a seleção para evitar atribuições arbitrárias.
+Exemplo de resposta de login, com token ilustrativo não utilizável:
 
-GET /activities/realtime não recebe filtros. RealtimeEntry contém username, hostname, process_name, window_title, category, is_idle, seconds_since_last_activity e status (`online`, `ausente`, `offline`). Conforme o PR #167, inatividade não equivale automaticamente a offline; o servidor classifica status com limites fixos de 300 e 900 segundos. O valor representa atividade aproximada e não confirma conexão da máquina. Aplicar os limites configurados segue pendente da issue #156.
+    {
+      "access_token": "token.jwt.ficticio",
+      "token_type": "bearer",
+      "expires_in": 3600
+    }
 
-`POST /activities/` aceita atividade avulsa com vínculo opcional de Task quando `task_id` é enviado. `POST /activities/sync`, autenticado por token de Agent, também aceita lotes com `task_id?`, `scope`, `started_at` e `ended_at`; o Backend calcula `duration_seconds`, define `captured_at` como `ended_at` e confirma IDs/quantidades. `GET /activities/realtime` não expõe histórico e `/dashboard/summary` agrega por categoria. O Agent deste checkout usa a rota avulsa, mas `ActivityLogCreateDto` não declara `TaskId`; a integração Agent → Backend → Dashboard ainda não está homologada.
+ManagerProfileOut inclui id, email, created_at e association_code como string de seis dígitos. A string preserva zeros à esquerda. O Frontend não usa token do Agent.
 
-GET /dashboard/summary exige `date` no formato AAAA-MM-DD e aceita `username` opcional. A resposta contém total diário e categorias, não Task, jornada nem período arbitrário. O dia civil é definido pelo `BUSINESS_TIMEZONE` do Backend, com padrão `America/Sao_Paulo`; `VITE_BUSINESS_TIMEZONE` deve corresponder a ele. Não agrupe por dia UTC.
+| Endpoint            | Códigos relevantes                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| POST /auth/register | 201; 409 quando email já cadastrado; 422 para corpo inválido                       |
+| POST /auth/login    | 200; 401 para credenciais inválidas; 422 para corpo inválido                       |
+| GET /auth/me        | 200; 401 para token inválido/expirado; 503 se não puder obter código de associação |
 
-### Tasks
+## Colaboradores, realtime e resumo diário
 
-TaskCreate usa `title` (máximo 200), `description` opcional/nula (máximo 5.000) e `collaborator_ids` (lista de até 500 UUIDs da equipe). Título é limpo e não pode ficar vazio; descrição em branco vira nula. TaskUpdate é parcial; `collaborator_ids` omitido preserva atribuições e lista vazia remove todas. A resposta inclui id, title, description, collaborators, created_at e updated_at.
+GET /users/ não aceita filtros no cliente; retorna os usuários vinculados ao gestor autenticado. Campos usados incluem id UUID, username, full_name opcional/nulo, department opcional/nulo e created_at.
 
-As rotas ocultam Tasks de outros gestores. O Backend valida que cada colaborador pertença à equipe autenticada; se um UUID for inválido ou de outra equipe, a mutação inteira é recusada. DELETE retorna 204. O Frontend valida UUID, payload, resposta e corpo vazio do DELETE.
+GET /activities/realtime retorna uma entrada por colaborador com username, hostname, process_name, window_title nulo ou texto, category nula ou texto, is_idle, seconds_since_last_activity não negativo e status: online, ausente ou offline. O servidor fornece status e limite operacional. Sem uma entrada, o Frontend apresenta “Sem dados”; não converte esse caso em offline.
 
-### Configurações e categorias
+GET /dashboard/summary?date=AAAA-MM-DD&username=... devolve {date, users:[...]}. Cada usuário tem username, total_seconds e by_category; cada categoria tem category, total_seconds e color opcional. Este resumo não inclui intervalo, jornada nem produtividade por Task. O dia civil depende do fuso de negócio configurado no Backend.
 
-SystemSettingsOut contém `capture_interval_seconds` e `idle_timeout_seconds`. GET/PUT `/config/` é global e não usa dependência de gestor no Backend atual. O cliente inclui Bearer, mas isso não torna a rota protegida. A interface é somente leitura por padrão; opt-in `VITE_ENABLE_SETTINGS_WRITES=1` habilita PUT apenas em build de ambiente autorizado. O limite salvo ainda não governa a classificação realtime (BE-05).
+Status comuns: 200; 401 sem sessão válida; 422 para filtro inválido. Erros de serviço podem retornar 5xx.
 
-O Backend declara rotas /categories/*, mas o Frontend de produção não as consome. Sua política atual de autenticação/escopo está em [BE-13](PENDENCIAS_BACKEND.md#be-13--definir-acesso-a-configurações-e-categorias).
+## Attendance
 
-### Exportações
+GET /dashboard/attendance?date=AAAA-MM-DD&username=... é autenticado. date é obrigatório e username opcional. A resposta inclui date, timezone IANA, as_of e users. Cada usuário tem username, first_activity_at e last_activity_at, ambos string de data/hora com offset ou null quando não há registros.
 
-CSV devolve as colunas username, category e total_seconds; PDF apresenta total por usuário e categorias. Ambos reutilizam o resumo diário escopado pelo gestor. A UI verifica status, MIME e resposta não vazia. O Backend tem sanitização básica contra Formula Injection no CSV; essa responsabilidade permanece no servidor. O título do PDF ainda requer ajuste em [BE-08](PENDENCIAS_BACKEND.md#be-08--corrigir-segurança-e-semântica-das-exportações).
+Exemplo fictício:
 
-## Erros e validação no cliente
+    {
+      "date": "2026-12-10",
+      "timezone": "America/Sao_Paulo",
+      "as_of": "2026-12-10T16:00:00-03:00",
+      "users": [
+        {
+          "username": "ana",
+          "first_activity_at": "2026-12-10T09:02:00-03:00",
+          "last_activity_at": "2026-12-10T15:58:00-03:00"
+        },
+        {
+          "username": "bia",
+          "first_activity_at": null,
+          "last_activity_at": null
+        }
+      ]
+    }
 
-O cliente mapeia falhas HTTP comuns para mensagens seguras e preserva status/detalhes em ApiError sem exibir texto cru do servidor. 401 em chamada autenticada notifica o encerramento somente quando o token usado ainda pertence à sessão atual; respostas de sucesso de tokens anteriores são descartadas. 403 não é tratado como token expirado. 400/422 indicam entrada inválida; 404 recurso ausente ou não acessível; 409 conflito; 429 muitas requisições; 5xx indisponibilidade do serviço.
+O cliente valida o schema, a data, o username filtrado e a coincidência do fuso. Os timestamps são registros observados; não representam entrada, saída, jornada contratual ou confirmação de trabalho.
 
-As respostas de JSON passam por validadores de formato. Chamadas têm timeout, AbortController e tratamento separado para cancelamento, timeout, falha de rede, JSON inválido e resposta incompatível. Exportações validam content-type e leem Blob. A validação de cliente não substitui teste de autorização ou persistência no servidor.
+## Resumo por Task
 
-## Demonstrações e propostas
+GET /dashboard/tasks-summary?date=AAAA-MM-DD&username=...&task_id=... é autenticado. date é obrigatório; username e task_id são opcionais. task_id deve ser UUID válido. A resposta é {date, timezone, tasks:[...]}; cada linha contém task_id UUID ou null, title, total_seconds e collaborators. task_id null representa atividade geral não vinculada. Cada colaborador tem id UUID, username e full_name opcional/nulo.
 
-As respostas de jornada e resumo por Task dos arquivos `dev-mocks/client.js` e `handlers.js` são fixtures de desenvolvimento. O cliente de produção também oferece as rotas autenticadas listadas acima; as flags independentes definem se o Dashboard as solicita. Os demais caminhos abaixo continuam exclusivamente demonstrativos:
+Exemplo fictício:
 
-| Caminho candidato            | Uso de desenvolvimento                           | Situação do Backend                                                     |
-| ---------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
-| GET /dashboard/tasks-summary | Retorna resumo simulado vazio; filtros validados | Implementado no Backend; uso real depende da flag e homologação externa |
-| GET /dashboard/attendance    | Exercita estados de presença com fixtures        | Implementado no Backend; uso real depende da flag e homologação externa |
-| GET /dashboard/task-hours    | Exercita schema de horas com lista vazia         | Não implementado                                                        |
-| GET /agents/status           | Demonstra estados fixos de Agent                 | Não implementado                                                        |
+    {
+      "date": "2026-12-10",
+      "timezone": "America/Sao_Paulo",
+      "tasks": [
+        {
+          "task_id": "6e7b94da-5651-46a0-bf28-fcb8f4f14c04",
+          "title": "Revisar cadastro",
+          "total_seconds": 7200,
+          "collaborators": [
+            {
+              "id": "d94f79a0-c004-4bd7-96ad-56349772879c",
+              "username": "ana",
+              "full_name": null
+            }
+          ]
+        },
+        {
+          "task_id": null,
+          "title": "Sem Task / Atividades Gerais",
+          "total_seconds": 600,
+          "collaborators": []
+        }
+      ]
+    }
 
-As respostas MSW exercitam estados da interface, não produtividade, presença, persistência nem integração real. Consulte os contratos efetivos abaixo para distinguir fixtures de chamadas reais.
+total_seconds representa duração registrada segundo a agregação do Backend. Não é tempo produtivo nem medida de desempenho. O cliente valida data, fuso e compatibilidade com os filtros. A rota existe localmente; habilite somente em ambiente autorizado e validado.
 
-### Analytics implementados no Backend
+## CRUD de Tasks
 
-As duas rotas estão declaradas em `backend/app/routers/dashboard.py`, com schemas em `backend/app/schemas.py` e filtros escopados pelo gestor em `backend/app/crud.py`. O cliente aplica Bearer, validação estrita, filtros e cancelamento. Flags desligadas não alteram autenticação/autorização. As respostas descritas foram comparadas ao Backend local; ainda não houve homologação contra serviço implantado.
+TaskCreate exige title (texto não vazio após trim, máximo 200 caracteres); description é opcional/nula, máximo 5.000 caracteres; collaborator_ids é lista opcional de UUIDs, até 500 itens, padrão vazio. Descrição em branco vira null. O Backend valida que cada ID pertença à equipe; uma atribuição inválida faz a operação falhar.
 
-- **GET /dashboard/attendance?date=AAAA-MM-DD&username=...**: `api.attendance(date, username, signal)` envia Bearer e valida `validAttendance`, incluindo fuso IANA, data e username. Resposta `{date, timezone, as_of, users:[{username, first_activity_at, last_activity_at}]}`; pessoas sem registros aparecem com ambos os horários nulos. Os timestamps são apresentados pelo fuso retornado pela API, que precisa corresponder a `VITE_BUSINESS_TIMEZONE`. Primeiro/último `captured_at` são registros observados, não início/fim formal da jornada. `VITE_ENABLE_ATTENDANCE=1` habilita a consulta.
-- **GET /dashboard/tasks-summary?date=AAAA-MM-DD&username=...&task_id=...**: `api.taskSummary(date, username, taskId, signal)` envia Bearer de gestor e valida `validTaskSummary`, fuso, data, Task e colaboradores em relação aos filtros. Resposta `{date, timezone, tasks:[{task_id, title, total_seconds, collaborators}]}`. `total_seconds` representa a soma de duração registrada; `task_id: null` representa atividade geral. Colaboradores são informativos e não multiplicam o total. O Backend usa o dia civil definido por `BUSINESS_TIMEZONE`, ordenação alfabética e atividades gerais ao final; não há ranking. `VITE_ENABLE_TASK_ANALYTICS=1` habilita a consulta.
-- **GET /dashboard/task-hours?start_date=...&end_date=...&username=...&task_id=...**: sugestão histórica de intervalo inclusivo, timezone e tasks com task_id, description e total_seconds; sem ordenação por produtividade ou ranking. O limite de datas, quais eventos contam como duração, Tasks sem registros e eventos sem task_id permanecem decisões de produto/Backend.
-- **GET /agents/status?username=...**: sugestão de lista por máquina com username, hostname, last_record_at e connection_status. offline após mais de 900 segundos era uma hipótese da proposta, dependente de instante de recebimento do servidor; não é regra implementada.
+Exemplo fictício de criação:
 
-Produtividade por Task e timeline não têm rotas/leitura aprovadas. Os componentes apresentam a dependência sem chamar endpoints fictícios. `productive_seconds` exige regra explícita; não é derivado de `is_idle`. O Backend aceita `task_id` também em `POST /activities/`, mas o DTO atual do Agent não o envia; a alteração cabe à equipe do Agent. Veja [Pendências Backend](PENDENCIAS_BACKEND.md#dependências-externas-que-não-são-tarefas-do-backend).
+    {
+      "title": "Revisar cadastro",
+      "description": "Exemplo de descrição.",
+      "collaborator_ids": [
+        "d94f79a0-c004-4bd7-96ad-56349772879c"
+      ]
+    }
 
-As propostas antigas de CRUD autenticado e de associação foram substituídas pelos contratos atuais /tasks/* e POST /collaborators/associate. GET /auth/association-code e POST /associate/ não são rotas atuais do Backend.
+TaskResponse inclui id, title, description nula ou texto, collaborators, created_at e updated_at. Cada colaborador inclui id, username e full_name nulo ou texto.
+
+TaskUpdate é parcial. Campos omitidos ficam como estão; collaborator_ids enviado como [] remove todas as atribuições. O schema não aceita collaborator_ids nulo. title não pode ser nulo/vazio.
+
+| Endpoint                | Códigos relevantes                                                            |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| GET /tasks/             | 200; 401                                                                      |
+| GET /tasks/{task_id}    | 200; 401; 404 para item inexistente ou fora do escopo; 422 para UUID inválido |
+| POST /tasks/            | 201; 401; 422 para payload, UUID ou colaboradores fora do escopo              |
+| PUT /tasks/{task_id}    | 200; 401; 404; 422                                                            |
+| DELETE /tasks/{task_id} | 204; 401; 404; 422                                                            |
+
+## Configurações
+
+GET e PUT /config/ usam SystemSettings com capture_interval_seconds e idle_timeout_seconds, inteiros maiores ou iguais a 1; resposta também pode incluir updated_at nulo. O schema atual não define máximo. Exemplo fictício:
+
+    {
+      "capture_interval_seconds": 10,
+      "idle_timeout_seconds": 300
+    }
+
+O router local não exige JWT nem escopa os valores por gestor. O cliente inclui Bearer quando há sessão, mas VITE_ENABLE_SETTINGS_WRITES=1 é somente uma trava operacional no bundle. A gravação deve ficar desabilitada fora de ambiente isolado e autorizado. O Frontend não valida se esses valores foram efetivamente aplicados ao comportamento do Agent/realtime.
+
+## Exportações CSV e PDF
+
+GET /dashboard/export/csv?date=AAAA-MM-DD&username=... e /dashboard/export/pdf usam o filtro diário do resumo e Bearer de gestor. A resposta é um arquivo, não JSON: text/csv e application/pdf, respectivamente. A interface valida sucesso HTTP e MIME antes de gerar download; o nome do arquivo é local.
+
+CSV possui colunas de usuário, categoria e segundos registrados. O Backend executa a sanitização básica contra fórmula CSV. PDF apresenta resumo diário por colaborador e categoria, com título local atual “Resumo diario por colaborador e categoria - {date}” e descrição “Tempo registrado no dia (horas), por colaborador e categoria.” O código está corrigido no checkout; testes locais e validação real do conteúdo/exportação são evidências diferentes. A classificação residual de BE-08 está em [Pendências Backend](PENDENCIAS_BACKEND.md#be-08--corrigir-segurança-e-semântica-das-exportações).
+
+## Erros, cancelamento e validação
+
+O cliente central aplica timeout de 15 segundos, AbortController, autenticação Bearer quando requerida e validadores de formato. Status 401 na sessão atual termina a sessão; 403 permanece falta de permissão. Mensagens visíveis são normalizadas; o texto bruto do servidor não é apresentado como mensagem.
+
+O cliente valida UUIDs e payloads de Task antes de enviar e valida respostas de JSON relevantes. JSON inválido, MIME inesperado, erro de rede, timeout e cancelamento têm tipos distintos. Respostas de sucesso associadas a token anterior são descartadas. Cancelamento no navegador não desfaz mutação já confirmada no Backend.
+
+## Rotas demonstrativas e fora do consumo web
+
+O diretório src/dev-mocks contém fixtures MSW para testar apresentação. /dashboard/task-hours e /agents/status são somente rotas de demonstração, não endpoints consumidos pelo cliente de produção. /categories/* existe no Backend, mas não é consumido pelo Frontend. Endpoints de associação, coleta, sync e tasks/my-tasks pertencem ao Agent e não são chamados pela interface web.
+
+As propostas históricas de CRUD e associação foram substituídas pelos caminhos atuais descritos neste documento. Não use dados MSW como evidência de API, persistência, produtividade ou autorização.

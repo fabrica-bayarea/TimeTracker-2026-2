@@ -1,8 +1,17 @@
 # Atualização de analytics, regressão e homologação do Frontend
 
-**Atualização atual:** 10/12/2026. **Branch/commit inicial:** `main` / `688c03fcc36ae850269c273b4ead4d27a33ea30f`.
+**Atualização atual:** 10/12/2026. **Branch/commit-base:** `main` / `5aa0947e8bc580e0c8c5158f0704edba9b2469dd`.
 
-## Estado atual — 10/12/2026
+## Estado atual após consolidação — 10/12/2026
+
+- `GET /dashboard/attendance` e `GET /dashboard/tasks-summary` têm cliente autenticado, validadores e integração de interface no código. As flags VITE_ENABLE_ATTENDANCE e VITE_ENABLE_TASK_ANALYTICS continuam independentes e em 0 por padrão.
+- Attendance apresenta primeiro/último registro, não entrada/saída ou jornada formal. O resumo por Task apresenta duração registrada, não produtividade comprovada. Produtividade e timeline ainda não têm contrato.
+- O cliente valida BUSINESS_TIMEZONE retornado contra VITE_BUSINESS_TIMEZONE; ambos os valores precisam ser coordenados por ambiente. API publicada continua sem homologação externa.
+- O Backend aceita task_id em POST /activities/ e /activities/sync; o DTO atual do Agent não envia TaskId. Essa dependência externa limita o conteúdo do resumo por Task.
+- A suíte local desta revisão passou: 466 Vitest em 72 arquivos, 38 E2E locais aprovados e 7 casos reais ignorados. Cobertura: 93,53% / 91,10% / 94,78% / 96,19%. Consulte [Testes](TESTES.md) para comandos e avisos.
+- Estado consultado no GitHub em 10/12/2026: #141 aberta; #156 e #157 em Backlog. Esses estados não substituem homologação.
+
+## Registro anterior — commit 688c03f (histórico)
 
 - `GET /dashboard/attendance` e `GET /dashboard/tasks-summary` existem no Backend consultado. O Frontend envia Bearer, valida schema, data, timezone e correspondência dos filtros; `VITE_ENABLE_ATTENDANCE` e `VITE_ENABLE_TASK_ANALYTICS` permanecem em `0` por padrão.
 - `VITE_BUSINESS_TIMEZONE` é validado via fuso IANA antes de montar a aplicação; o padrão é `America/Sao_Paulo` e precisa corresponder a `BUSINESS_TIMEZONE`. O Backend consultado aplica o dia civil de negócio também ao resumo geral; os documentos históricos que descreviam divergência com `date(captured_at)` foram atualizados.

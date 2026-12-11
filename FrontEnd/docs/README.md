@@ -1,47 +1,78 @@
-﻿# Documentação do Frontend
+# Documentação do Frontend
 
-Índice da documentação técnica do TimeTracker Frontend. Auditoria atual em **10/12/2026**, branch local `main`, commit inicial `688c03fcc36ae850269c273b4ead4d27a33ea30f`; checkout limpo antes da execução. O pacote Frontend é `1.1.0`. Os registros de 04/12 e anteriores permanecem como histórico.
+Índice técnico do TimeTracker 2026.2. Base de código auditada: main, commit 5aa0947e8bc580e0c8c5158f0704edba9b2469dd, em 10/12/2026. Consulte [Testes](TESTES.md) e o [relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md) para distinguir dados históricos de execuções desta revisão.
 
-## Estado geral
+## Introdução
 
-Login JWT do gestor, sessão, rotas protegidas, CRUD de Tasks, seleção de colaboradores, Dashboard, realtime, configurações e exportações estão implementados. Esta rodada estabiliza proteção de gravação global, limpeza específica do worker MSW, timezone configurável, filtros após atualização de catálogos, polling e proteção contra perda de rascunhos. Os resultados do baseline executado em 10/12 e da validação final estão em [Testes](TESTES.md) e no [relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md).
+| Documento                                      | Finalidade                                    |
+| ---------------------------------------------- | --------------------------------------------- |
+| [README do Frontend](../README.md)             | Instalação, modos, comandos e visão geral     |
+| [Guia do usuário](GUIA_USUARIO.md)             | Uso das telas sem exigir conhecimento técnico |
+| [Guia do desenvolvedor](GUIA_DESENVOLVEDOR.md) | Preparação do ambiente e contribuição         |
 
-`GET /dashboard/attendance` e `GET /dashboard/tasks-summary` têm contratos no Backend consultado; o cliente envia Bearer, valida respostas e filtros, e mantém flags independentes desligadas por padrão. `VITE_BUSINESS_TIMEZONE` é validado antes da montagem e deve corresponder a `BUSINESS_TIMEZONE`. `/config/` continua global e sem autenticação no Backend; a interface é somente leitura por padrão e o PUT exige opt-in explícito no build. A homologação real está bloqueada pela falta de URL, autorização e contas descartáveis; CORS com origem `*` e credenciais ainda requer correção por Backend/DevOps. A rota avulsa `/activities/` também aceita `task_id`, mas o DTO atual do Agent não envia o campo. Produtividade e timeline seguem sem contratos aprovados. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Pendências](PENDENCIAS_FRONTEND.md) e o [relatório](RELATORIO_HOMOLOGACAO_FRONTEND.md).
+## Arquitetura
 
-## Índice
+| Documento                     | Finalidade                                            |
+| ----------------------------- | ----------------------------------------------------- |
+| [Arquitetura](ARQUITETURA.md) | Camadas, módulos, estado, navegação e integrações     |
+| [Diagramas](DIAGRAMAS.md)     | C4 e sequências dos fluxos efetivamente implementados |
+| [ADRs](adr/README.md)         | Decisões observadas, registradas retrospectivamente   |
 
-| Documento                                            | Fonte principal para                                             |
-| ---------------------------------------------------- | ---------------------------------------------------------------- |
-| [Pendências Backend](PENDENCIAS_BACKEND.md)          | Trabalho do Backend e decisões externas que bloqueiam o Frontend |
-| [Pendências Frontend](PENDENCIAS_FRONTEND.md)        | Trabalho, integração ou validação atribuídos ao Frontend         |
-| [Alterações](ALTERACOES.md)                          | Histórico cronológico do projeto                                 |
-| [Arquitetura](ARQUITETURA.md)                        | Camadas, fluxos e limites técnicos vigentes                      |
-| [Contratos da API](CONTRATOS_API.md)                 | Endpoints consumidos, payloads, respostas e status               |
-| [Funcionalidades](FUNCIONALIDADES.md)                | Inventário do comportamento visível por módulo                   |
-| [Testes](TESTES.md)                                  | Suítes, comandos, evidências atuais e limites de validação       |
-| [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) | Integração real, flags, estado e limites da homologação          |
+## Integrações
+
+| Documento                                            | Finalidade                                               |
+| ---------------------------------------------------- | -------------------------------------------------------- |
+| [Contratos da API](CONTRATOS_API.md)                 | Endpoints consumidos, parâmetros, payloads e respostas   |
+| [Funcionalidades](FUNCIONALIDADES.md)                | Comportamento, limites e estado de cada módulo           |
+| [Rastreabilidade](RASTREABILIDADE.md)                | Requisitos oficiais relacionados à evidência do Frontend |
+| [Atualização de analytics](ATUALIZACAO_ANALYTICS.md) | Flags, contratos analíticos e histórico de integração    |
+
+## Qualidade e segurança
+
+| Documento                                                     | Finalidade                                        |
+| ------------------------------------------------------------- | ------------------------------------------------- |
+| [Testes](TESTES.md)                                           | Suítes, comandos, cobertura, resultados e limites |
+| [Segurança](SEGURANCA.md)                                     | Limites de confiança, controles e riscos          |
+| [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md) | Evidências da auditoria e dependências externas   |
+
+## Operação
+
+| Documento                             | Finalidade                                   |
+| ------------------------------------- | -------------------------------------------- |
+| [Deploy e ambientes](DEPLOY.md)       | Build, configuração e preparação operacional |
+| [Troubleshooting](TROUBLESHOOTING.md) | Diagnóstico por sintoma                      |
+
+## Gestão técnica
+
+| Documento                                        | Finalidade                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| [Histórico de alterações](ALTERACOES.md)         | Histórico cronológico; registros antigos permanecem históricos |
+| [Pendências do Frontend](PENDENCIAS_FRONTEND.md) | Itens locais e validações ainda necessárias                    |
+| [Pendências do Backend](PENDENCIAS_BACKEND.md)   | Dependências de Backend, Agent, produto e infraestrutura       |
+
+## Ordem de leitura sugerida
+
+- **Novo desenvolvedor:** [README](../README.md) → [guia do desenvolvedor](GUIA_DESENVOLVEDOR.md) → [arquitetura](ARQUITETURA.md) → [contratos](CONTRATOS_API.md) → [testes](TESTES.md).
+- **Avaliador acadêmico:** [funcionalidades](FUNCIONALIDADES.md) → [rastreabilidade](RASTREABILIDADE.md) → [arquitetura](ARQUITETURA.md) → [relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md).
+- **Arquiteto:** [arquitetura](ARQUITETURA.md) → [diagramas](DIAGRAMAS.md) → [ADRs](adr/README.md) → [contratos](CONTRATOS_API.md).
+- **QA:** [funcionalidades](FUNCIONALIDADES.md) → [testes](TESTES.md) → [pendências Frontend](PENDENCIAS_FRONTEND.md) → [relatório](RELATORIO_HOMOLOGACAO_FRONTEND.md).
+- **Backend:** [contratos](CONTRATOS_API.md) → [rastreabilidade](RASTREABILIDADE.md) → [pendências Backend](PENDENCIAS_BACKEND.md).
+- **Infraestrutura:** [deploy](DEPLOY.md) → [segurança](SEGURANCA.md) → [troubleshooting](TROUBLESHOOTING.md).
+- **Usuário final:** [guia do usuário](GUIA_USUARIO.md).
 
 ## Convenções de estado
 
-- **Pendente:** requisito necessário ainda sem implementação.
-- **Parcialmente implementado:** parte do comportamento está presente, com lacunas verificáveis.
-- **Implementado, não homologado:** código e testes locais existem, mas a integração real não foi comprovada.
-- **Bloqueado:** depende de contrato, decisão ou ambiente externo identificado.
-- **Resolvido:** requisitos do item foram comprovados; sai da lista ativa e, quando relevante, vai para Alterações.
-- **Demonstração:** comportamento sustentado por fixtures/MSW, sem prova de persistência ou API real.
-- **Histórico:** estado válido para a data e o commit indicados, não necessariamente para o checkout atual.
+- **Implementado:** comportamento presente no Frontend ou no serviço indicado.
+- **Parcial:** parte do requisito existe, mas faltam critérios ou áreas funcionais.
+- **Implementado, não homologado:** código e testes locais existem; integração com API implantada não foi comprovada.
+- **Demonstração:** fixtures/MSW locais, sem prova de persistência.
+- **Pendente externo:** depende de Backend, Agent, produto, infraestrutura ou ambiente de homologação.
+- **Histórico:** estado válido apenas para a data e o commit indicados.
 
-O estado oficial de uma Issue no GitHub não equivale ao estado técnico. Uma implementação local não fecha a Issue por si só, e testes interceptados não comprovam comportamento do servidor.
+A situação da Issue no GitHub e o estado técnico do código são fatos distintos. Esta revisão consultou as issues #141, #156 e #157; nenhum item foi encerrado automaticamente.
 
-## Manutenção
+## Manutenção documental
 
-1. Registre novas dependências do Backend em [Pendências Backend](PENDENCIAS_BACKEND.md) e trabalho exclusivo da aplicação em [Pendências Frontend](PENDENCIAS_FRONTEND.md).
-2. Registre mudanças efetivas em [Alterações](ALTERACOES.md), com data, base e evidências.
-3. Mantenha contratos, arquitetura e funcionalidades em seus documentos principais.
-4. Atualize em [Testes](TESTES.md) somente resultados realmente executados, com commit e ambiente.
-5. Retire da lista ativa itens comprovadamente concluídos; preserve decisões relevantes no histórico.
-6. Diferencie código, testes locais, homologação e dependências externas.
+Cada assunto tem uma fonte principal: contratos em CONTRATOS_API.md; arquitetura em ARQUITETURA.md; comportamento em FUNCIONALIDADES.md; requisitos em RASTREABILIDADE.md; resultados em TESTES.md. Os demais documentos devem apontar para essas fontes e registrar apenas o que lhes é específico.
 
-## Fontes e escopo
-
-O código atual e seus testes têm precedência para descrever implementação; requisitos definem comportamento esperado. Backend, Agent e requisitos podem ser consultados para auditoria, mas esta documentação não altera arquivos desses diretórios. Consulte [requisitos](../../requisitos/README.md) para os documentos de origem.
+Requisitos, Backend e Agent foram consultados somente para leitura. O escopo de escrita desta revisão limita-se a FrontEnd/.

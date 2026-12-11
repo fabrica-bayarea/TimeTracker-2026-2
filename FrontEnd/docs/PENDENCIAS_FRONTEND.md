@@ -1,19 +1,19 @@
 # Pendências do Frontend
 
-Fonte para trabalho ainda necessário na aplicação web. Revisada em **10/12/2026**, branch local `main`, commit auditado `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`; checkout limpo antes das correções residuais. Nenhum commit foi criado. Os registros anteriores são históricos. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Testes](TESTES.md) e [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md). Testes locais não comprovam autorização, persistência, CORS ou TLS de uma API implantada.
+Fonte para trabalho ainda necessário na aplicação web. Revisada em **10/12/2026**, branch local `main`, commit-base auditado `5aa0947e8bc580e0c8c5158f0704edba9b2469dd`; checkout limpo antes desta consolidação. Nenhum commit foi criado. Os registros anteriores são históricos. Consulte [Atualização de analytics](ATUALIZACAO_ANALYTICS.md), [Testes](TESTES.md) e [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md). Testes locais não comprovam autorização, persistência, CORS ou TLS de uma API implantada.
 
 Na rodada residual de 10/12/2026, os defeitos locais de cancelamento de autenticação, estado dirty em exclusões, disponibilidade do filtro Task, identificação de realtime antigo e apresentação de timezone foram corrigidos e cobertos. A validação local pós-correções passou com 466 testes Vitest e 38 E2E locais; cobertura, skips reais e limitações estão em [Testes](TESTES.md). A homologação de API real continua bloqueada pelas precondições externas abaixo.
 
-Status informado na referência de 04/12/2026: [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157) aberta, [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141) aberta, [#140](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/140) encerrada, [#132](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/132) aberta e PR [#165](https://github.com/fabrica-bayarea/TimeTracker-2026-2/pull/165) integrado. Esse estado oficial não substitui a classificação técnica abaixo.
+Estado consultado no GitHub em 10/12/2026: [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157) em Backlog, [#141](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/141) aberta e [#156](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/156) em Backlog. Os registros anteriores preservam o estado histórico; o status oficial não substitui a classificação técnica abaixo.
 
 ## Resumo
 
-| ID    | Status                                              | Prioridade | Trabalho restante                                              |
-| ----- | --------------------------------------------------- | ---------: | -------------------------------------------------------------- |
-| FE-01 | Bloqueado por ambiente externo                      |         P1 | Homologar sessão, equipe e Tasks com API real autorizada       |
-| FE-02 | Integrado e validado localmente; API real bloqueada |         P1 | Homologar jornada e resumo por Task em ambiente descartável    |
-| FE-03 | Bloqueado por definição de escopo                   |         P3 | Concluir validação humana de acessibilidade e navegadores alvo |
-| FE-04 | Bloqueado por conflito de requisitos                |         P2 | Confirmar se a aplicação deve ser PWA e o que isso exige       |
+| ID    | Status                                   | Prioridade | Trabalho restante                                              |
+| ----- | ---------------------------------------- | ---------: | -------------------------------------------------------------- |
+| FE-01 | Bloqueado por ambiente externo           |         P1 | Homologar sessão, equipe e Tasks com API real autorizada       |
+| FE-02 | Integrado localmente; API real bloqueada |         P1 | Homologar Attendance e resumo por Task em ambiente descartável |
+| FE-03 | Bloqueado por definição de escopo        |         P3 | Concluir validação humana de acessibilidade e navegadores alvo |
+| FE-04 | Bloqueado por conflito de requisitos     |         P2 | Confirmar se a aplicação deve ser PWA e o que isso exige       |
 
 ## Correções residuais locais — 10/12/2026
 
@@ -37,7 +37,7 @@ Validação pós-correções: 466 Vitest aprovados, 38 E2E locais aprovados e 7 
 
 **Critérios de aceite:** registrar resultado real com commit, ambiente e escopo; confirmar isolamento entre gestores; não usar produção nem gravar fora de banco descartável.
 
-## FE-02 — Conectar jornada e analytics reais do Dashboard
+## FE-02 — Homologar Attendance e resumo por Task
 
 **Status:** Integração implementada e validada localmente; homologação real bloqueada por ambiente externo. **Prioridade:** P1. **Responsável pelo Frontend:** integração, filtros, estados e testes; Backend/DevOps: ambiente e CORS; Agent: envio de atividades vinculadas; produto: eventuais contratos de produtividade/timeline. **Issues:** [#157](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/157), relacionada à [#140](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/140) e [#132](https://github.com/fabrica-bayarea/TimeTracker-2026-2/issues/132). **Evidências:** [taskAnalyticsSource.js](../src/features/dashboard/services/taskAnalyticsSource.js), [useTaskAnalytics.js](../src/features/dashboard/hooks/useTaskAnalytics.js), [AttendanceSummary.jsx](../src/features/dashboard/components/AttendanceSummary.jsx), [TaskSummaryCard.jsx](../src/features/dashboard/components/TaskSummaryCard.jsx), `api.js`, `validators.js` e testes de contrato/integração.
 
@@ -45,9 +45,9 @@ Validação pós-correções: 466 Vitest aprovados, 38 E2E locais aprovados e 7 
 
 **Fuso horário:** `todayIso()` e o limite do seletor usam `VITE_BUSINESS_TIMEZONE`, com padrão `America/Sao_Paulo`, independente do fuso do navegador. O Frontend valida o fuso IANA antes de montar, compara configuração com as respostas de jornada e resumo por Task, e converte os horários e `as_of` pelo timezone retornado. O resumo diário também usa o dia civil de `BUSINESS_TIMEZONE` no Backend consultado.
 
-**Trabalho restante:** obter URL HTTPS, autorização e contas/dados descartáveis; corrigir CORS com origens explícitas; executar E2E real com ambas as flags habilitadas; comparar API e interface, testar isolamento entre gestores, filtros, 401/403, exportações e falhas. Agent precisa incluir `TaskId` no DTO/caminho aprovado de captura; produto define produtividade/timeline, se fizerem parte do escopo. Sem ambiente real, estes itens permanecem bloqueados e não podem ser tratados como homologados.
+**Trabalho restante:** obter URL HTTPS, autorização e contas/dados descartáveis; corrigir CORS com origens explícitas; executar E2E real com ambas as flags habilitadas; comparar API e interface, testar isolamento entre gestores, filtros, 401/403, exportações e falhas. Agent precisa incluir `TaskId` no DTO/caminho aprovado de captura para que o resumo reflita atividades vinculadas. Produto define produtividade/timeline, se fizerem parte do escopo. Sem ambiente real, estas integrações permanecem bloqueadas e não podem ser tratadas como homologadas.
 
-**Critérios de aceite:** Frontend não infere métrica nem jornada; horários de registro não são apresentados como entrada/saída; filtros enviados seguem os contratos aprovados; vazio, erro e demonstração são distinguidos; testes de cliente, hooks, componentes e E2E passam com os contratos publicados.
+**Critérios de aceite:** Frontend não infere métrica nem jornada formal; horários de Attendance continuam descritos como primeiro/último registro; filtros enviados seguem os contratos aprovados; vazio, erro e demonstração são distinguidos; testes de cliente, hooks, componentes e E2E passam com os contratos publicados e o serviço real é homologado em ambiente autorizado.
 
 ## FE-03 — Validar acessibilidade manual e navegadores alvo
 
