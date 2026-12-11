@@ -6,4 +6,4 @@
 - **Motivação:** a motivação original não está registrada. Retrospectivamente, explicitar fuso evita calcular dia de negócio pelo timezone implícito do navegador.
 - **Consequências:** respostas analíticas com timezone incompatível são rejeitadas; a retomada de aba visível pede atualização.
 - **Limitações:** os tempos de atividade/status vêm do Backend; atualizações periódicas não são garantia de tempo real contínuo.
-- **Referências:** [Arquitetura](../ARQUITETURA.md); src/shared/lib/date.js; src/shared/lib/useAutoRefresh.js.
+- **Referências:** [Arquitetura](../architecture/ARQUITETURA.md); src/shared/lib/date.js; src/shared/hooks/useAutoRefresh.js.

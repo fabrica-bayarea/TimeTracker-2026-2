@@ -6,4 +6,4 @@
 - **Motivação:** não há registro histórico completo de alternativas. Retrospectivamente, suites separadas ajudam a distinguir comportamento local de integração externa.
 - **Consequências:** os scripts npm reúnem verificações e thresholds de cobertura protegem módulos críticos.
 - **Limitações:** Playwright simulado não prova CORS, TLS, persistência ou escopo real; não foi identificada GitHub Action para estes comandos.
-- **Referências:** [Testes](../TESTES.md); package.json; vitest.config.js; playwright.config.js.
+- **Referências:** [Testes](../quality/TESTES.md); package.json; vitest.config.js; playwright.config.js.

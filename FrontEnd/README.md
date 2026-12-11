@@ -4,7 +4,7 @@ O Frontend é a aplicação web React usada pelo gestor para consultar colaborad
 
 ## Estado desta revisão
 
-Base auditada: branch main, commit 5aa0947e8bc580e0c8c5158f0704edba9b2469dd (10/12/2026). O checkout estava limpo antes desta revisão. origin/main apontava para esse mesmo commit; upstream/main estava em b09f529. A documentação descreve o código local e diferencia implementação, testes simulados e integração real.
+Base de trabalho: branch `main`, commit `8174d47061fce04fc3305d4a73ecb53c2c240bfa` (10/12/2026); checkout limpo antes da reorganização. As mudanças desta rodada reorganizam o código e a documentação somente em `FrontEnd/`, mantendo contratos, rotas e comportamento observável. A documentação diferencia implementação, testes simulados e integração real.
 
 A interface possui autenticação de gestor, painel, colaboradores, CRUD de Tasks, relatórios diários, configurações e tema. Attendance e resumo diário por Task têm clientes reais e contratos correspondentes no Backend local, com flags desligadas por padrão. A homologação ponta a ponta contra API publicada continua pendente. Jornada formal, horas extras, produtividade por Task e timeline não têm contrato aprovado.
 
@@ -12,7 +12,7 @@ A interface possui autenticação de gestor, painel, colaboradores, CRUD de Task
 
 React 18.2.0, JavaScript/JSX, Vite 6.4.6, Tailwind CSS 3.4.17, PostCSS, Fetch API, React Context e Hooks. O projeto usa hash routing próprio, lazy loading, Error Boundaries, JSDoc com TypeScript checkJs em contratos selecionados, ESLint, Prettier, Vitest, React Testing Library, Playwright, MSW e axe-core. Não há React Router nem biblioteca externa de gerenciamento de estado.
 
-As versões exatas instaladas estão em package.json e package-lock.json. O pacote não declara engines; não há versão mínima formalmente definida para Node.js ou npm. A consolidação documental de 10/12/2026 foi executada com Node.js 24.22.3 e npm 11.19.1; isso registra um ambiente validado, não um requisito mínimo.
+As versões exatas instaladas estão em package.json e package-lock.json. O pacote não declara engines; não há versão mínima formalmente definida para Node.js ou npm. Baseline e validação final desta reorganização foram executados com Node.js 24.22.3 e npm 11.19.1; isso registra um ambiente validado, não um requisito mínimo.
 
 ## Pré-requisitos e instalação
 
@@ -54,7 +54,7 @@ Vite incorpora valores VITE_* no build. Eles são públicos no navegador e não 
 | VITE_ENABLE_ATTENDANCE      | 0                       | Ativa a consulta real de Attendance apenas com valor 1.                                                            |
 | VITE_ENABLE_SETTINGS_WRITES | 0                       | Ativa PUT da tela Configurações apenas com valor 1; não protege a rota do Backend.                                 |
 
-As flags são configurações de build e não concedem autorização no servidor. Mantenha as flags analíticas em 0 em builds não homologados. Mantenha gravação de Settings em 0, pois /config/ é global e o Backend local não exige autenticação nessa rota. Exemplos seguros e limites estão em [Deploy e ambientes](docs/DEPLOY.md) e [Segurança](docs/SEGURANCA.md).
+As flags são configurações de build e não concedem autorização no servidor. Mantenha as flags analíticas em 0 em builds não homologados. Mantenha gravação de Settings em 0, pois /config/ é global e o Backend local não exige autenticação nessa rota. Exemplos seguros e limites estão em [Deploy e ambientes](docs/operations/DEPLOY.md) e [Segurança](docs/quality/SEGURANCA.md).
 
 ## Execução local
 
@@ -83,7 +83,7 @@ Bash:
     cd FrontEnd
     VITE_USE_MOCKS=true npm run dev
 
-A demonstração usa o worker MSW incluído em public/ apenas durante o desenvolvimento. Em modo real, a aplicação tenta remover somente o worker conhecido desta aplicação antes de iniciar chamadas à API. Consulte [Troubleshooting](docs/TROUBLESHOOTING.md) se a inicialização falhar.
+A demonstração usa o worker MSW incluído em public/ apenas durante o desenvolvimento. Em modo real, a aplicação tenta remover somente o worker conhecido desta aplicação antes de iniciar chamadas à API. Consulte [Troubleshooting](docs/operations/TROUBLESHOOTING.md) se a inicialização falhar.
 
 ## Build e comandos de qualidade
 
@@ -104,15 +104,22 @@ Execute dentro de FrontEnd/:
     npm run check
     npm run check:full
 
-No PowerShell, substitua npm por npm.cmd se necessário. check reúne lint, formatação, typecheck, cobertura, build, bundle e testes independentes. check:full também executa Playwright local. Testes reais são opt-in e dependem de ambiente autorizado; leia [Testes](docs/TESTES.md) antes de executá-los. A saída de build é dist/.
+No PowerShell, substitua npm por npm.cmd se necessário. check reúne lint, formatação, typecheck, cobertura, build, bundle e testes independentes. check:full também executa Playwright local. Testes reais são opt-in e dependem de ambiente autorizado; leia [Testes](docs/quality/TESTES.md) antes de executá-los. A saída de build é dist/.
 
-Os thresholds de cobertura atuais são 85% statements/lines/functions e 80% branches no agregado, com mínimos mais altos para áreas críticas. Valores e resultados executados estão em [Testes](docs/TESTES.md); números históricos não são apresentados como uma execução desta revisão.
+Os thresholds de cobertura atuais são 85% statements/lines/functions e 80% branches no agregado, com mínimos mais altos para áreas críticas. Nesta reorganização, `check:full` passou com 466 testes em 72 arquivos e cobertura de 93,61% statements, 91,15% branches, 94,84% functions e 96,29% lines. Resultados e comparações de bundle estão em [Testes](docs/quality/TESTES.md).
 
 ## Estrutura
 
     FrontEnd/
     ├── README.md
     ├── docs/
+    │   ├── architecture/
+    │   ├── guides/
+    │   ├── integration/
+    │   ├── quality/
+    │   ├── operations/
+    │   ├── management/
+    │   └── adr/
     ├── e2e/                       # Playwright e runner de API real
     ├── lint/                      # Regra local de fronteiras arquiteturais
     ├── public/
@@ -120,8 +127,12 @@ Os thresholds de cobertura atuais são 85% statements/lines/functions e 80% bran
     ├── scripts/                   # Verificação de bundle e smoke tests
     ├── src/
     │   ├── main.jsx
-    │   ├── app/                   # composição, rotas, layout, tema e erros
-    │   ├── dev-mocks/             # MSW, cliente e fixtures isolados
+    │   ├── app/                   # composição, layout, tema, rotas e erros
+    │   │   ├── routing/           # hash router e tabela de rotas
+    │   │   └── errors/            # limites globais e por página
+    │   ├── dev-mocks/             # MSW isolado em desenvolvimento
+    │   │   ├── handlers/          # respostas agrupadas por domínio
+    │   │   └── fixtures/          # dados e estado da demonstração
     │   ├── features/
     │   │   ├── auth/
     │   │   ├── collaborators/
@@ -131,8 +142,12 @@ Os thresholds de cobertura atuais são 85% statements/lines/functions e 80% bran
     │   │   └── tasks/
     │   ├── shared/
     │   │   ├── api/
+    │   │   │   ├── core/          # Fetch, sessão, timeout e tratamento de resposta
+    │   │   │   ├── services/      # operações por domínio atrás de api.js
+    │   │   │   └── validators/    # validações agrupadas por domínio
     │   │   ├── auth/
     │   │   ├── components/
+    │   │   ├── hooks/
     │   │   └── lib/
     │   └── testing/               # setup e testes transversais Vitest
     ├── .env.example
@@ -144,7 +159,7 @@ Os thresholds de cobertura atuais são 85% statements/lines/functions e 80% bran
     ├── tsconfig.contracts.json
     └── eslint.config.js
 
-Testes unitários e de componentes ficam próximos dos módulos sob src/; arquivos gerados como dist/, coverage/ e test-output/ são saídas locais.
+Testes unitários e de componentes ficam próximos dos módulos sob src/; `src/testing/` contém setup e testes arquiteturais transversais. Os casos E2E reais mantêm o caminho validado pelo runner em `e2e/real-api.spec.js`. Arquivos gerados como dist/, coverage/ e test-output/ são saídas locais.
 
 ## Limitações e dependências externas
 
@@ -152,10 +167,10 @@ O Frontend depende da API FastAPI para autenticação e dados persistidos, do Ag
 
 A tela de colaboradores mostra dados recebidos da API; associar um colaborador é um fluxo do Agent. Associar alguém a uma Task no painel não inicia captura. Os estados de presença são classificados pelo Backend. Duração registrada não prova produtividade, primeiro/último registro não define jornada formal e ausência de atividade não comprova ausência de trabalho.
 
-Não há build implantado, infraestrutura de produção, homologação externa ou confirmação de conformidade normativa nesta revisão. Veja [Pendências](docs/PENDENCIAS_FRONTEND.md) e [relatório de homologação](docs/RELATORIO_HOMOLOGACAO_FRONTEND.md).
+Não há build implantado, infraestrutura de produção, homologação externa ou confirmação de conformidade normativa nesta revisão. Veja [Pendências](docs/management/PENDENCIAS_FRONTEND.md) e [relatório de homologação](docs/quality/RELATORIO_HOMOLOGACAO_FRONTEND.md).
 
 ## Contribuição e leitura complementar
 
-Mantenha mudanças de interface junto aos testes do módulo, execute os comandos adequados e atualize primeiro o documento principal do assunto afetado. Nesta consolidação documental, a permissão de escrita está limitada a FrontEnd/; não foram solicitadas alterações de código.
+Mantenha mudanças de interface junto aos testes do módulo, execute os comandos adequados e atualize primeiro o documento principal do assunto afetado. Esta revisão reorganizou código e documentação exclusivamente em `FrontEnd/`.
 
-Comece pelo [índice técnico](docs/README.md). Desenvolvedores: [guia do desenvolvedor](docs/GUIA_DESENVOLVEDOR.md) e [arquitetura](docs/ARQUITETURA.md). Usuários: [guia do usuário](docs/GUIA_USUARIO.md). Consulte também [contratos](docs/CONTRATOS_API.md), [funcionalidades](docs/FUNCIONALIDADES.md), [rastreabilidade](docs/RASTREABILIDADE.md), [segurança](docs/SEGURANCA.md), [deploy](docs/DEPLOY.md) e [solução de problemas](docs/TROUBLESHOOTING.md).
+Comece pelo [índice técnico](docs/README.md). Desenvolvedores: [guia do desenvolvedor](docs/guides/GUIA_DESENVOLVEDOR.md) e [arquitetura](docs/architecture/ARQUITETURA.md). Usuários: [guia do usuário](docs/guides/GUIA_USUARIO.md). Consulte também [contratos](docs/integration/CONTRATOS_API.md), [funcionalidades](docs/integration/FUNCIONALIDADES.md), [rastreabilidade](docs/integration/RASTREABILIDADE.md), [segurança](docs/quality/SEGURANCA.md), [deploy](docs/operations/DEPLOY.md) e [solução de problemas](docs/operations/TROUBLESHOOTING.md).

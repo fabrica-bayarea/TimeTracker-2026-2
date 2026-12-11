@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { validAttendance } from '../../../shared/api/validators';
-import { useAutoRefresh } from '../../../shared/lib/useAutoRefresh';
+import { useAutoRefresh } from '../../../shared/hooks/useAutoRefresh';
 import { resolveBusinessTimezone } from '../../../shared/lib/date';
 import { isCurrentDateInTimezone } from '../lib/attendance';
 

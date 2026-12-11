@@ -6,4 +6,4 @@
 - **Motivação:** a motivação histórica não está registrada. Retrospectivamente, os mocks viabilizam telas sem API; as flags deixam integrações em código inativas até configuração explícita.
 - **Consequências:** interfaces podem ser exercitadas com fixtures; o build executa verificação de artefatos demonstrativos.
 - **Limitações:** flags são públicas e não autorizam no servidor; fixtures não comprovam persistência. Settings é global e o Backend atual não exige autenticação.
-- **Referências:** [Deploy](../DEPLOY.md); scripts/verify-production-bundle.mjs; src/main.jsx.
+- **Referências:** [Deploy](../operations/DEPLOY.md); scripts/verify-production-bundle.mjs; src/main.jsx.

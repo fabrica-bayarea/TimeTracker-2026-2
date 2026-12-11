@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useRef } from 'react';
 import { Sidebar } from './layout/Sidebar';
 import { useTheme } from './hooks/useTheme';
-import { useHashRoute } from './hooks/useHashRoute';
-import { PageErrorBoundary } from './PageErrorBoundary';
-import { routes } from './routes';
+import { useHashRoute } from './routing/useHashRoute';
+import { PageErrorBoundary } from './errors/PageErrorBoundary';
+import { routes } from './routing/routes';
 import { MocksNotice } from './layout/MocksNotice';
 import { ManagerSessionProvider, useManagerSession } from '../shared/auth/ManagerSession';
 

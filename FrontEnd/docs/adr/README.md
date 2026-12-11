@@ -13,4 +13,4 @@ Estes ADRs foram escritos retrospectivamente em 10/12/2026 com base no código d
 | [ADR-007](ADR-007-testes.md)           | Testes e controles locais               |
 | [ADR-008](ADR-008-fuso-polling.md)     | Fuso de negócio e atualização periódica |
 
-Referência de arquitetura atual: [../ARQUITETURA.md](../ARQUITETURA.md).
+Referência de arquitetura atual: [../ARQUITETURA.md](../architecture/ARQUITETURA.md).

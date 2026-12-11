@@ -6,4 +6,4 @@
 - **Motivação:** não foi registrada historicamente. Retrospectivamente, a estrutura mantém lógica de interface próxima do domínio e separa reutilização transversal.
 - **Consequências:** alterações de uma área tendem a ficar localizadas; shared e app precisam ser mantidos como fronteiras claras.
 - **Limitações:** organização de pastas não implementa por si só DDD, Clean Architecture, arquitetura hexagonal ou isolamento completo.
-- **Referências:** [Arquitetura](../ARQUITETURA.md); lint/architecture.js.
+- **Referências:** [Arquitetura](../architecture/ARQUITETURA.md); lint/architecture.js.

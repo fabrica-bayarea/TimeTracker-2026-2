@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../shared/api/api';
 import { requestFailure } from '../../../shared/lib/requestFailure';
-import { useAutoRefresh } from '../../../shared/lib/useAutoRefresh';
+import { useAutoRefresh } from '../../../shared/hooks/useAutoRefresh';
 
 export const USER_CATALOG_REFRESH_INTERVAL_MS = 5 * 60_000;
 

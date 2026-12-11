@@ -6,4 +6,4 @@
 - **Motivação:** a motivação histórica não está registrada. Retrospectivamente, concentrar comportamento evita que cada tela interprete erros e sessões de forma diferente.
 - **Consequências:** autenticação, base URL e status de erro têm um ponto comum; hooks podem receber fontes específicas nos fluxos que aceitam injeção.
 - **Limitações:** validação do cliente não comprova o contrato do serviço em produção; cancelamento local não desfaz mutação no servidor.
-- **Referências:** [Contratos da API](../CONTRATOS_API.md); src/shared/api/api.js.
+- **Referências:** [Contratos da API](../integration/CONTRATOS_API.md); src/shared/api/api.js.

@@ -4,7 +4,7 @@ import { api } from '../../../shared/api/api';
 import { useTaskAnalytics } from './useTaskAnalytics';
 import { useAttendanceData } from './useAttendanceData';
 import { AttendanceSummary } from '../components/AttendanceSummary';
-import { TaskSummaryCard } from '../components/TaskSummaryCard';
+import { TaskSummaryCard } from '../components/analytics/TaskSummaryCard';
 import { DashboardPage } from '../pages/DashboardPage';
 import { useDashboardData } from './useDashboardData';
 

@@ -217,6 +217,7 @@ describe('contratos da API', () => {
     );
     expect(validTaskUpdatePayload({ title: 'Novo título' })).toBe(true);
     expect(validTaskUpdatePayload({ description: null })).toBe(true);
+    expect(validTaskUpdatePayload({ description: 'x'.repeat(5001) })).toBe(false);
     expect(validTaskUpdatePayload({ collaborator_ids: [] })).toBe(true);
     expect(validTaskUpdatePayload({})).toBe(false);
     expect(validTaskUpdatePayload({ collaborator_ids: null })).toBe(false);

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useDashboardData } from '../hooks/useDashboardData';
 import { DashboardFilters } from '../components/DashboardFilters';
-import { DashboardMetrics } from '../components/DashboardMetrics';
+import { DashboardMetrics } from '../components/overview/DashboardMetrics';
 import { LastActivityTable } from '../components/LastActivityTable';
-import { CategorySummary } from '../components/CategorySummary';
-import { DashboardStatusNotice } from '../components/DashboardStatusNotice';
+import { CategorySummary } from '../components/overview/CategorySummary';
+import { DashboardStatusNotice } from '../components/overview/DashboardStatusNotice';
 import { ErrorNotice } from '../../../shared/components/AsyncFeedback';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { todayIso } from '../../../shared/lib/date';
@@ -16,9 +16,9 @@ import {
   getRealtimeProcessOptions,
 } from '../../../shared/lib/processFilter';
 import { useTaskAnalytics } from '../hooks/useTaskAnalytics';
-import { TaskSummaryCard } from '../components/TaskSummaryCard';
-import { TaskProductivityCard } from '../components/TaskProductivityCard';
-import { TaskActivityTimeline } from '../components/TaskActivityTimeline';
+import { TaskSummaryCard } from '../components/analytics/TaskSummaryCard';
+import { TaskProductivityCard } from '../components/analytics/TaskProductivityCard';
+import { TaskActivityTimeline } from '../components/analytics/TaskActivityTimeline';
 import { AssociationCodeCard } from '../components/AssociationCodeCard';
 import { useAssociationCode } from '../hooks/useAssociationCode';
 

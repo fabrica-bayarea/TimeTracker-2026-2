@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { menuRoutes } from '../routes';
+import { menuRoutes } from '../routing/routes';
 
 function Navigation({ route, onNavigate, user, onLogout }) {
   return (

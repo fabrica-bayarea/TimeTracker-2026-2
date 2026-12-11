@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../../shared/api/api';
 import { requestFailure } from '../../../shared/lib/requestFailure';
 import { deriveTeam } from '../../../shared/lib/team';
-import { useAutoRefresh } from '../../../shared/lib/useAutoRefresh';
+import { useAutoRefresh } from '../../../shared/hooks/useAutoRefresh';
 
 export function useCollaboratorsData() {
   const [state, setState] = useState({

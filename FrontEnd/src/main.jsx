@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './app/App';
-import { ErrorBoundary } from './app/ErrorBoundary';
+import { ErrorBoundary } from './app/errors/ErrorBoundary';
 import './app/styles/index.css';
 import { resolveBusinessTimezone } from './shared/lib/date';
 

@@ -12,7 +12,7 @@ vi.mock('react-dom/client', () => ({
   default: { createRoot: state.createRoot },
 }));
 vi.mock('./app/App', () => ({ default: () => null }));
-vi.mock('./app/ErrorBoundary', () => ({ ErrorBoundary: ({ children }) => children }));
+vi.mock('./app/errors/ErrorBoundary', () => ({ ErrorBoundary: ({ children }) => children }));
 vi.mock('./dev-mocks/start.js', () => ({ startDevMocks: state.startDevMocks }));
 vi.mock('./dev-mocks/client.js', () => ({ devApi: state.devApi }));
 vi.mock('./dev-mocks/cleanup.js', () => ({

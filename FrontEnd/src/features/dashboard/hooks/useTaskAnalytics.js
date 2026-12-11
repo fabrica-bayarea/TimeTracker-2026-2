@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createTaskAnalyticsSource } from '../services/taskAnalyticsSource';
 import { validTaskSummary } from '../../../shared/api/validators';
-import { useAutoRefresh } from '../../../shared/lib/useAutoRefresh';
+import { useAutoRefresh } from '../../../shared/hooks/useAutoRefresh';
 
 const emptyTasks = { key: null, tasks: [], loading: true, error: null };
 const emptySummary = { key: null, summary: null, loading: false, error: null };
