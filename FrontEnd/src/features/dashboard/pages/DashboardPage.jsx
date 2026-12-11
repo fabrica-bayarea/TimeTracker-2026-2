@@ -22,6 +22,8 @@ import { TaskActivityTimeline } from '../components/TaskActivityTimeline';
 import { AssociationCodeCard } from '../components/AssociationCodeCard';
 import { useAssociationCode } from '../hooks/useAssociationCode';
 
+const EMPTY_USERS = [];
+
 export function DashboardPage({
   dark,
   toggleTheme,
@@ -33,6 +35,7 @@ export function DashboardPage({
   const [username, setUsername] = useState('');
   const [selectedProcess, setSelectedProcess] = useState('');
   const [taskId, setTaskId] = useState('');
+  const [filterNotice, setFilterNotice] = useState('');
   const [attendanceRefreshVersion, setAttendanceRefreshVersion] = useState(0);
   const scopeKey = manager?.id || '';
   const analyticsEnabled = Boolean(scopeKey && import.meta.env.VITE_ENABLE_TASK_ANALYTICS === '1');
@@ -56,12 +59,19 @@ export function DashboardPage({
       !taskAnalytics.tasks.some((task) => task.id === taskId)
     ) {
       setTaskId('');
+      setFilterNotice('A Task selecionada não está mais disponível; o filtro foi limpo.');
     }
   }, [taskAnalytics.tasks, taskAnalytics.tasksAvailable, taskId]);
   const availability = data?.availability || {};
-  const users = data?.users || [];
+  const users = data?.users ?? EMPTY_USERS;
+  useEffect(() => {
+    if (username && availability.usersFresh && !users?.some((user) => user.username === username)) {
+      setUsername('');
+      setFilterNotice('O colaborador selecionado não está mais disponível; o filtro foi limpo.');
+    }
+  }, [availability.usersFresh, username, users]);
   const teamMembers =
-    availability.users && availability.realtime ? deriveTeam(users, data.realtime) : [];
+    availability.users && availability.realtime ? deriveTeam(users || [], data.realtime) : [];
   const filteredTeam = filterRealtimePeople(teamMembers, username);
   const processOptions = getRealtimeProcessOptions(teamMembers);
   const filteredActivity = filterPeopleByProcess(filteredTeam, selectedProcess);
@@ -105,7 +115,10 @@ export function DashboardPage({
         date={date}
         onDateChange={setDate}
         username={username}
-        onUsernameChange={setUsername}
+        onUsernameChange={(value) => {
+          setUsername(value);
+          setFilterNotice('');
+        }}
         users={users}
         usersAvailable={availability.users}
         tasks={taskAnalytics.tasks}
@@ -114,10 +127,18 @@ export function DashboardPage({
         tasksLoading={taskAnalytics.tasksLoading}
         tasksError={taskAnalytics.tasksError}
         taskId={taskId}
-        onTaskChange={setTaskId}
+        onTaskChange={(value) => {
+          setTaskId(value);
+          setFilterNotice('');
+        }}
         updatedAt={updatedAt}
         refreshing={refreshing}
       />
+      {filterNotice && (
+        <p className="mb-4 text-sm muted" role="status">
+          {filterNotice}
+        </p>
+      )}
       {error && (
         <ErrorNotice className="mb-5" onRetry={refresh}>
           {error}

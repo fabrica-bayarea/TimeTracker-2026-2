@@ -27,6 +27,7 @@ beforeEach(() => sessionStorage.setItem(MANAGER_ACCESS_TOKEN_KEY, token));
 afterEach(() => {
   sessionStorage.removeItem(MANAGER_ACCESS_TOKEN_KEY);
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function mockResponse(body, status = 200) {
@@ -76,6 +77,44 @@ describe('analytics autenticado', () => {
     await expect(
       api.taskSummary(date, '', '123e4567-e89b-42d3-a456-426614174000'),
     ).rejects.toMatchObject({ type: 'invalid-response' });
+  });
+
+  it('rejeita linhas analíticas com colaboradores fora do filtro de username', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        mockResponse({
+          ...summary,
+          tasks: [
+            {
+              ...summary.tasks[0],
+              collaborators: [{ id: 'd94a4d6c-8542-4c3e-889b-89db302ef4cc', username: 'bruno' }],
+            },
+          ],
+        }),
+      ),
+    );
+    await expect(api.taskSummary(date, 'ana')).rejects.toMatchObject({ type: 'invalid-response' });
+  });
+
+  it('aceita qualquer fuso IANA válido quando alinhado e comunica incompatibilidade de configuração', async () => {
+    const otherTimezone = { ...summary, timezone: 'UTC' };
+    vi.stubEnv('VITE_BUSINESS_TIMEZONE', 'UTC');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => mockResponse(otherTimezone)),
+    );
+    await expect(api.taskSummary(date)).resolves.toEqual(otherTimezone);
+
+    vi.stubEnv('VITE_BUSINESS_TIMEZONE', 'America/Sao_Paulo');
+    await expect(api.taskSummary(date)).rejects.toThrow(/fusos de negócio diferentes/);
+
+    vi.stubEnv('VITE_BUSINESS_TIMEZONE', 'UTC');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => mockResponse(attendance)),
+    );
+    await expect(api.attendance(date)).rejects.toThrow(/fusos de negócio diferentes/);
   });
 
   it('rejeita durações inválidas e distingue rota ausente de lista vazia', async () => {

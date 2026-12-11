@@ -12,6 +12,7 @@ export function useTasks(taskService, { demo = false } = {}) {
   const [collaboratorsError, setCollaboratorsError] = useState(null);
   const [mutation, setMutation] = useState(null);
   const [mutationError, setMutationError] = useState(null);
+  const [mutationNeedsRefresh, setMutationNeedsRefresh] = useState(false);
   const [mutationSuccess, setMutationSuccess] = useState(null);
   const activeLoad = useRef(null);
   const activeMutation = useRef(null);
@@ -80,6 +81,7 @@ export function useTasks(taskService, { demo = false } = {}) {
       mutationInProgress.current = true;
       setMutation(operation);
       setMutationError(null);
+      setMutationNeedsRefresh(false);
       setMutationSuccess(null);
 
       try {
@@ -121,7 +123,16 @@ export function useTasks(taskService, { demo = false } = {}) {
         return true;
       } catch (cause) {
         if (!controller.signal.aborted) {
-          setMutationError(cause?.message || 'Não foi possível concluir a operação da Task.');
+          const ambiguousDelete =
+            operation === 'delete' &&
+            (['network', 'timeout'].includes(cause?.type) ||
+              (cause?.type === 'server' && cause?.status >= 500));
+          setMutationError(
+            ambiguousDelete
+              ? 'Não foi possível confirmar a exclusão; ela pode ter sido processada.'
+              : cause?.message || 'Não foi possível concluir a operação da Task.',
+          );
+          setMutationNeedsRefresh(ambiguousDelete);
         }
         return false;
       } finally {
@@ -152,6 +163,7 @@ export function useTasks(taskService, { demo = false } = {}) {
     mutation,
     mutationBusy: Boolean(mutation),
     mutationError,
+    mutationNeedsRefresh,
     mutationSuccess,
     load,
     retryCollaborators,

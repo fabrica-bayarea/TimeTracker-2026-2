@@ -1,6 +1,6 @@
 # Arquitetura do Frontend
 
-Este documento descreve a arquitetura observada em **04/12/2026**, branch `main`, commit `0e050fb8685bcd9597409b3f558c0090ee9058ac`. As alterações desta revisão estão em [Alterações](ALTERACOES.md). Para comportamento funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
+Este documento descreve a arquitetura revalidada em **10/12/2026**, branch `main`, commit inicial `688c03fcc36ae850269c273b4ead4d27a33ea30f`. Registros anteriores ficam preservados em [Alterações](ALTERACOES.md). Para comportamento funcional, consulte [Funcionalidades](FUNCIONALIDADES.md); para formatos e rotas, [Contratos da API](CONTRATOS_API.md).
 
 ## Plataforma e entrada
 
@@ -39,15 +39,15 @@ Tasks em produção usam CRUD autenticado da API e carregam colaboradores por /u
 
 ## Dados do Dashboard
 
-Dashboard consulta resumo diário, colaboradores e atividade realtime como fontes separadas. As rotas autenticadas `GET /dashboard/attendance` e `GET /dashboard/tasks-summary` também estão implementadas; `VITE_ENABLE_ATTENDANCE` e `VITE_ENABLE_TASK_ANALYTICS` habilitam cada consulta separadamente por ambiente. Os filtros de data e colaborador são enviados a ambas; `task_id` é enviado somente ao resumo por Task. `todayIso()` usa o dia civil de `America/Sao_Paulo`, alinhado ao Backend. A jornada exibe primeiro/último `captured_at` e o `as_of` da resposta, sem apresentar os horários como entrada, saída ou horas trabalhadas.
+Dashboard consulta resumo diário, colaboradores e atividade realtime como fontes separadas. As rotas autenticadas `GET /dashboard/attendance` e `GET /dashboard/tasks-summary` estão implementadas; `VITE_ENABLE_ATTENDANCE` e `VITE_ENABLE_TASK_ANALYTICS` habilitam cada consulta separadamente por ambiente. Os catálogos de usuários e Tasks atualizam a cada cinco minutos; métricas operacionais atualizam a cada 30 segundos, com pausa em aba oculta. Attendance atualiza periodicamente somente para o dia atual. O hook de polling compartilhado fica em `src/shared/lib/useAutoRefresh.js`; chamadas em voo não são duplicadas. `VITE_BUSINESS_TIMEZONE` valida um fuso IANA, usa `America/Sao_Paulo` por padrão e precisa corresponder a `BUSINESS_TIMEZONE` no Backend. Respostas analíticas incompatíveis com data, username, Task ou fuso são rejeitadas com erro visível. A jornada formata os timestamps pelo fuso retornado pela API e não apresenta primeiro/último `captured_at` como entrada, saída ou horas trabalhadas.
 
-Os estados online, ausente e offline são recebidos do Backend. A classificação pode depender de idade de captured_at e is_idle; não é prova de conectividade do Agent. Sem linha recente, a aplicação apresenta “Sem dados”, sem transformar ausência em zero.
+Os estados online, ausente e offline são recebidos do Backend; o navegador não converte inatividade em offline. Sem linha realtime, a aplicação apresenta “Sem dados”, sem transformar ausência em zero. O Backend usa limites fixos de 300 e 900 segundos; aplicar a configuração salva continua pendente da issue #156.
 
-## Mocks de desenvolvimento
+## Mocks e Service Worker
 
-Mocks iniciam somente quando o build é de desenvolvimento e VITE_USE_MOCKS=true. O app monta depois de iniciar o Service Worker; se a inicialização falha, informa o problema em vez de trocar silenciosamente para a API real. Os handlers oferecem autenticação e equipe fixas, CRUD de Tasks em memória e respostas candidatas de analytics. O resumo simulado não comprova persistência nem contrato real.
+Mocks iniciam somente quando o build é de desenvolvimento e `VITE_USE_MOCKS=true`. O bundle real exclui handlers e o próprio worker; inclui apenas o módulo mínimo de cleanup, que procura exatamente `/mockServiceWorker.js`. Ao iniciar sem mocks, remove somente esse registro. Se o worker ainda controla a página, o cliente encerra e a página recarrega uma vez; se o cleanup falhar, a aplicação não monta nem inicia consultas reais. Os mocks não comprovam persistência nem contrato real.
 
-O verificador de produção [verify-production-bundle.mjs](../scripts/verify-production-bundle.mjs) impede handlers, worker e rotas demonstrativas no bundle. Com flags desligadas, os cards explicam que a integração não está habilitada naquele ambiente; com flags ligadas, consomem os endpoints autenticados. As fixtures de MSW continuam exclusivas de desenvolvimento e não comprovam integração real.
+O verificador de produção [verify-production-bundle.mjs](../scripts/verify-production-bundle.mjs) impede handlers, arquivo do worker, fixtures e rotas demonstrativas no bundle. Com flags desligadas, os cards explicam que a integração não está habilitada naquele ambiente; com flags ligadas, consomem os endpoints autenticados. As fixtures de MSW continuam exclusivas de desenvolvimento e não comprovam integração real.
 
 ```mermaid
 flowchart LR

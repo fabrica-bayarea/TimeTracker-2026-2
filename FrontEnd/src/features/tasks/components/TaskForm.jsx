@@ -1,6 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { validTaskDescription, validTaskTitle } from '../../../shared/api/validators';
+import {
+  canAssignAnotherCollaborator,
+  TASK_COLLABORATOR_MAX,
+  validTaskDescription,
+  validTaskTitle,
+} from '../../../shared/api/validators';
 import { ErrorNotice } from '../../../shared/components/AsyncFeedback';
+import { registerRouteLeaveGuard } from '../../../shared/lib/routeLeaveGuard';
+
+const noOp = () => {};
 
 function draftFromTask(task) {
   return {
@@ -17,11 +25,14 @@ export function TaskForm({
   collaboratorsError,
   onRetryCollaborators,
   allowCollaboratorSelection = false,
+  onDirtyChange = noOp,
   onSubmit,
   onCancel,
+  onRefresh,
   saving = false,
   disabled = false,
   error = null,
+  mutationNeedsRefresh = false,
 }) {
   const id = useId();
   const [draft, setDraft] = useState(() => draftFromTask(task));
@@ -35,6 +46,24 @@ export function TaskForm({
   const headingId = `${id}-heading`;
   const availableIds = new Set(collaborators.map((person) => person.id));
   const unavailableIds = draft.collaboratorIds.filter((personId) => !availableIds.has(personId));
+  const collaboratorLimitReached = !canAssignAnotherCollaborator(draft.collaboratorIds.length);
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    if (!dirty) return undefined;
+    const unregister = registerRouteLeaveGuard(() =>
+      window.confirm('Há alterações não salvas. Deseja sair sem salvar?'),
+    );
+    const onBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      unregister();
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     const previous = previousTask.current;
@@ -56,6 +85,17 @@ export function TaskForm({
   }
 
   function toggleCollaborator(personId) {
+    if (
+      !draft.collaboratorIds.includes(personId) &&
+      !canAssignAnotherCollaborator(draft.collaboratorIds.length)
+    ) {
+      setValidationError({
+        field: 'collaborators',
+        message: `Uma Task pode ter no máximo ${TASK_COLLABORATOR_MAX} colaboradores atribuídos.`,
+      });
+      collaboratorsFieldset.current?.focus();
+      return;
+    }
     updateDraft({
       collaboratorIds: draft.collaboratorIds.includes(personId)
         ? draft.collaboratorIds.filter((value) => value !== personId)
@@ -93,6 +133,9 @@ export function TaskForm({
     } else if (allowCollaboratorSelection && unavailableIds.length > 0) {
       field = 'collaborators';
       message = 'Remova ou atualize as atribuições de colaboradores indisponíveis.';
+    } else if (draft.collaboratorIds.length > TASK_COLLABORATOR_MAX) {
+      field = 'collaborators';
+      message = `Uma Task pode ter no máximo ${TASK_COLLABORATOR_MAX} colaboradores atribuídos.`;
     }
 
     setValidationError(message ? { field, message } : null);
@@ -111,6 +154,8 @@ export function TaskForm({
       else if (!task) payload.collaborator_ids = [];
       const saved = await onSubmit(payload);
       if (saved) {
+        setDirty(false);
+        onDirtyChange(false);
         setValidationError(null);
         if (!task) {
           setDraft({ title: '', description: '', collaboratorIds: [] });
@@ -121,6 +166,13 @@ export function TaskForm({
     } finally {
       submitting.current = false;
     }
+  }
+
+  function cancel() {
+    if (dirty && !window.confirm('Há alterações não salvas. Deseja descartá-las?')) return;
+    setDirty(false);
+    onDirtyChange(false);
+    onCancel?.();
   }
 
   return (
@@ -178,7 +230,8 @@ export function TaskForm({
           >
             <legend className="px-1 text-sm font-semibold">Colaboradores atribuídos</legend>
             <p id={`${id}-collaborators-help`} className="mb-2 text-xs muted">
-              Atribuição opcional. Selecione pessoas disponíveis para este cliente.
+              Atribuição opcional. Selecione até {TASK_COLLABORATOR_MAX} pessoas disponíveis para
+              esta Task. {draft.collaboratorIds.length}/{TASK_COLLABORATOR_MAX}
             </p>
             {collaboratorsLoading ? (
               <p className="text-sm muted" role="status">
@@ -217,6 +270,9 @@ export function TaskForm({
                             value={person.id}
                             checked={draft.collaboratorIds.includes(person.id)}
                             onChange={() => toggleCollaborator(person.id)}
+                            disabled={
+                              !draft.collaboratorIds.includes(person.id) && collaboratorLimitReached
+                            }
                           />
                           <span>{person.full_name || person.username}</span>
                           {person.full_name && (
@@ -287,6 +343,16 @@ export function TaskForm({
           </p>
         )}
         {error && <ErrorNotice>{error}</ErrorNotice>}
+        {mutationNeedsRefresh && (
+          <div>
+            <p className="text-sm text-amber-800 dark:text-amber-200">
+              Atualize a lista para confirmar o resultado antes de tentar novamente.
+            </p>
+            <button type="button" className="secondary-button mt-2" onClick={onRefresh}>
+              Atualizar lista de Tasks
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <button
             type="submit"
@@ -301,7 +367,7 @@ export function TaskForm({
             {saving ? 'Salvando…' : task ? 'Salvar alterações' : 'Criar Task'}
           </button>
           {task && (
-            <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
+            <button type="button" className="secondary-button" onClick={cancel} disabled={saving}>
               Cancelar edição
             </button>
           )}

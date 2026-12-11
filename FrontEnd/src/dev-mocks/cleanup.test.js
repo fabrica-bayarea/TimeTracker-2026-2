@@ -43,6 +43,38 @@ describe('cleanup of stale mock Service Workers', () => {
     expect(otherRegistration.unregister).not.toHaveBeenCalled();
   });
 
+  it('does not unregister workers with another script URL', async () => {
+    const unregister = vi.fn().mockResolvedValue(true);
+    const otherWorker = { scriptURL: `${location.origin}/another-worker.js` };
+    stubServiceWorker({
+      controller: otherWorker,
+      getRegistrations: vi.fn().mockResolvedValue([
+        { active: otherWorker, unregister },
+        {
+          active: { scriptURL: `${location.origin}/mockServiceWorker.js?other=1` },
+          unregister,
+        },
+      ]),
+    });
+
+    await expect(cleanupMockServiceWorkers()).resolves.toBe(true);
+    expect(unregister).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when unregistering the mock worker returns false', async () => {
+    const registration = {
+      active: { scriptURL: `${location.origin}/mockServiceWorker.js` },
+      unregister: vi.fn().mockResolvedValue(false),
+    };
+    stubServiceWorker({
+      controller: null,
+      getRegistrations: vi.fn().mockResolvedValue([registration]),
+    });
+
+    await expect(cleanupMockServiceWorkers()).rejects.toThrow('could not be unregistered');
+    expect(registration.unregister).toHaveBeenCalledOnce();
+  });
+
   it('reloads once when the old mock worker still controls this page', async () => {
     const origin = location.origin;
     const reload = vi.fn();

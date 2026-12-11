@@ -17,6 +17,7 @@ try {
     process.env.VITE_ENABLE_TASK_ANALYTICS =
       process.env.VITE_ENABLE_TASK_ANALYTICS === '1' ? '1' : '0';
     process.env.VITE_ENABLE_ATTENDANCE = process.env.VITE_ENABLE_ATTENDANCE === '1' ? '1' : '0';
+    process.env.VITE_ENABLE_SETTINGS_WRITES = '0';
   } else {
     if (process.argv.slice(2).some(isRealApiSpecArgument)) {
       throw new Error(
@@ -27,6 +28,7 @@ try {
     process.env.VITE_API_URL = 'http://localhost:8000';
     process.env.VITE_ENABLE_TASK_ANALYTICS = '0';
     process.env.VITE_ENABLE_ATTENDANCE = '0';
+    process.env.VITE_ENABLE_SETTINGS_WRITES = '1';
   }
 } catch (error) {
   console.error(error.message);

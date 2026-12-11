@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TasksPage } from './TasksPage';
+import { canLeaveRoute } from '../../../shared/lib/routeLeaveGuard';
 
 const ana = {
   id: 'd94a4d6c-8542-4c3e-889b-89db302ef4cc',
@@ -318,6 +319,34 @@ describe('TasksPage', () => {
     expect(await screen.findByText('Nenhuma Task cadastrada.')).toBeInTheDocument();
   });
 
+  it('protege navegação, cancelamento e troca de Task enquanto o formulário está sujo', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const service = mockService({ tasks: vi.fn().mockResolvedValue([task, secondTask]) });
+    render(<TasksPage devApi={service} />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Editar Task: Relatório trimestral' }),
+    );
+    await user.clear(screen.getByLabelText('Título'));
+    await user.type(screen.getByLabelText('Título'), 'Rascunho local');
+    expect(canLeaveRoute()).toBe(false);
+
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Cancelar edição' }));
+    expect(screen.getByLabelText('Título')).toHaveValue('Rascunho local');
+
+    await user.click(screen.getByRole('button', { name: 'Editar Task: Criar orçamento' }));
+    expect(screen.getByLabelText('Título')).toHaveValue('Rascunho local');
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole('button', { name: 'Editar Task: Criar orçamento' }));
+    expect(screen.getByLabelText('Título')).toHaveValue('Criar orçamento');
+    expect(canLeaveRoute()).toBe(true);
+  });
+
   it('mostra erro ao falhar a lista e oferece retry', async () => {
     const service = mockService({
       tasks: vi
@@ -418,6 +447,7 @@ describe('TasksPage', () => {
 
   it('cancela e reabre a edição com os valores atuais da Task', async () => {
     const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const service = mockService({ tasks: vi.fn().mockResolvedValue([task]) });
     render(<TasksPage devApi={service} />);
 
@@ -429,6 +459,27 @@ describe('TasksPage', () => {
     await user.click(screen.getByRole('button', { name: 'Cancelar edição' }));
     await user.click(screen.getByRole('button', { name: 'Editar Task: Relatório trimestral' }));
     expect(screen.getByLabelText('Título')).toHaveValue(task.title);
+  });
+
+  it('oferece atualizar a lista após resultado de exclusão ambíguo', async () => {
+    const user = userEvent.setup();
+    const timeout = Object.assign(new Error('Tempo esgotado'), { type: 'timeout' });
+    const service = mockService({
+      tasks: vi.fn().mockResolvedValue([task]),
+      deleteTask: vi.fn().mockRejectedValue(timeout),
+    });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<TasksPage devApi={service} />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Excluir Task: Relatório trimestral' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('ela pode ter sido processada');
+    await user.click(screen.getByRole('button', { name: 'Atualizar lista de Tasks' }));
+    await waitFor(() => expect(service.tasks).toHaveBeenCalledTimes(2));
+    expect(
+      screen.getByRole('button', { name: 'Excluir Task: Relatório trimestral' }),
+    ).toBeInTheDocument();
   });
 
   it('limpa seleção e edição quando uma atualização do catálogo remove a Task', async () => {

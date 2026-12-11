@@ -69,6 +69,11 @@ export function DashboardFilters({
                   ? 'Nenhuma Task disponível'
                   : 'Todas as Tasks'}
           </option>
+          {taskId && !tasks.some((task) => task.id === taskId) && (
+            <option value={taskId}>
+              {tasksAvailable ? 'Task indisponível' : 'Task selecionada (mantida)'}
+            </option>
+          )}
           {tasksAvailable &&
             tasks.map((task) => (
               <option key={task.id} value={task.id}>

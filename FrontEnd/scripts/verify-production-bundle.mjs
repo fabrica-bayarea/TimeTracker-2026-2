@@ -4,7 +4,6 @@ import { pathToFileURL } from 'node:url';
 
 const blockedText = [
   'src/dev-mocks',
-  'mockServiceWorker.js',
   'msw/browser',
   'setupWorker',
   '/dashboard/task-hours',
@@ -17,9 +16,15 @@ export function findDevMockArtifacts(paths, contents) {
   const pathFindings = paths
     .filter((file) => /(?:^|[\\/])(?:dev-mocks|mockServiceWorker\.js)(?:[\\/]|$)/i.test(file))
     .map((file) => `arquivo: ${file}`);
-  const textFindings = contents.flatMap(({ file, text }) =>
-    blockedText.filter((pattern) => text.includes(pattern)).map((pattern) => `${file}: ${pattern}`),
-  );
+  const textFindings = contents.flatMap(({ file, text }) => {
+    const findings = blockedText
+      .filter((pattern) => text.includes(pattern))
+      .map((pattern) => `${file}: ${pattern}`);
+    if (text.includes('mockServiceWorker.js') && !text.includes('cleanupMockServiceWorkers')) {
+      findings.push(`${file}: mockServiceWorker.js`);
+    }
+    return findings;
+  });
   return [...pathFindings, ...textFindings];
 }
 

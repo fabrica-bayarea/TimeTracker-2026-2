@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAttendanceData } from './useAttendanceData';
 
 const attendance = {
@@ -13,6 +13,7 @@ let devApi;
 beforeEach(() => {
   devApi = { attendance: vi.fn().mockResolvedValue(attendance) };
 });
+afterEach(() => vi.useRealTimers());
 
 describe('useAttendanceData', () => {
   it('consulta pelo dia e colaborador selecionados', async () => {
@@ -51,5 +52,21 @@ describe('useAttendanceData', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     await act(async () => finish?.({ ...attendance, date: '2026-10-13' }));
     expect(result.current.data.date).toBe('2026-10-12');
+  });
+
+  it('atualiza somente attendance do dia civil atual', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-13T12:00:00.000Z'));
+    const { unmount } = renderHook(() => useAttendanceData(devApi, '2026-10-13', ''));
+    await act(async () => {});
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(devApi.attendance).toHaveBeenCalledTimes(2);
+    unmount();
+
+    devApi.attendance.mockClear();
+    renderHook(() => useAttendanceData(devApi, '2026-10-12', ''));
+    await act(async () => {});
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(devApi.attendance).toHaveBeenCalledOnce();
   });
 });

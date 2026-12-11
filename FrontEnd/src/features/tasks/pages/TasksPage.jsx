@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { IntegrationNotice } from '../../../shared/components/IntegrationNotice';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { TaskForm } from '../components/TaskForm';
@@ -12,6 +12,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
   const allowCollaboratorSelection = typeof service?.collaborators === 'function';
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [selectedTaskId, setSelectedTaskId] = useState('');
+  const formDirtyRef = useRef(false);
   const {
     tasks,
     collaborators,
@@ -22,6 +23,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
     mutation,
     mutationBusy,
     mutationError,
+    mutationNeedsRefresh,
     mutationSuccess,
     load,
     retryCollaborators,
@@ -31,6 +33,16 @@ export function TasksPage({ devApi = null, taskClient = api }) {
   } = useTasks(service, { demo: mockMode });
   const editingTask = tasks.find((task) => task.id === editingTaskId) || null;
   const editTrigger = useRef(null);
+  const onDirtyChange = useCallback((dirty) => {
+    formDirtyRef.current = dirty;
+  }, []);
+
+  function confirmDiscardDraft(message = 'Há alterações não salvas. Deseja descartá-las?') {
+    if (!formDirtyRef.current) return true;
+    if (!window.confirm(message)) return false;
+    onDirtyChange(false);
+    return true;
+  }
 
   useEffect(() => {
     if (loading || error) return;
@@ -59,6 +71,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
   }
 
   async function removeTask(task) {
+    if (!confirmDiscardDraft()) return false;
     const removed = await deleteTask(task.id);
     if (removed) {
       if (selectedTaskId === task.id) setSelectedTaskId('');
@@ -114,8 +127,10 @@ export function TasksPage({ devApi = null, taskClient = api }) {
         collaboratorsError={collaboratorsError}
         onRetryCollaborators={retryCollaborators}
         allowCollaboratorSelection={allowCollaboratorSelection}
+        onDirtyChange={onDirtyChange}
         onSubmit={saveTask}
         onCancel={() => {
+          onDirtyChange(false);
           setEditingTaskId(null);
           requestAnimationFrame(() => {
             if (editTrigger.current?.isConnected) editTrigger.current.focus();
@@ -124,6 +139,8 @@ export function TasksPage({ devApi = null, taskClient = api }) {
         saving={mutationBusy}
         disabled={!service}
         error={mutationError}
+        mutationNeedsRefresh={mutationNeedsRefresh}
+        onRefresh={load}
       />
 
       {mockMode && collaboratorsError && !mutationError && (
@@ -140,6 +157,14 @@ export function TasksPage({ devApi = null, taskClient = api }) {
         selectedTaskId={selectedTaskId}
         onSelectTask={setSelectedTaskId}
         onEditTask={(task, event) => {
+          if (task.id === editingTaskId) return;
+          if (
+            !confirmDiscardDraft(
+              'Há alterações não salvas. Deseja descartá-las e abrir outra Task?',
+            )
+          ) {
+            return;
+          }
           editTrigger.current = event.currentTarget;
           setEditingTaskId(task.id);
         }}

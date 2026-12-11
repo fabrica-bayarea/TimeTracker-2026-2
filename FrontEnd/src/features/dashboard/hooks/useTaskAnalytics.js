@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createTaskAnalyticsSource } from '../services/taskAnalyticsSource';
 import { validTaskSummary } from '../../../shared/api/validators';
-import { useAutoRefresh } from './useAutoRefresh';
+import { useAutoRefresh } from '../../../shared/lib/useAutoRefresh';
 
 const emptyTasks = { key: null, tasks: [], loading: true, error: null };
 const emptySummary = { key: null, summary: null, loading: false, error: null };
+export const TASK_CATALOG_REFRESH_INTERVAL_MS = 5 * 60_000;
 
 export function useTaskAnalytics(
   devApi,
@@ -27,7 +28,9 @@ export function useTaskAnalytics(
   const summarySequence = useRef(0);
 
   const loadTasks = useCallback(async () => {
-    tasksRequest.current?.abort();
+    if (tasksRequest.current && !tasksRequest.current.signal.aborted) {
+      return;
+    }
     if (!enabled) {
       setTasksResult({ key: tasksKey, tasks: [], loading: false, error: null });
       return;
@@ -50,11 +53,15 @@ export function useTaskAnalytics(
           error: cause?.message || 'Não foi possível carregar a lista de Tasks.',
         });
       }
+    } finally {
+      if (tasksRequest.current === controller) tasksRequest.current = null;
     }
   }, [enabled, source, tasksKey]);
 
   const loadSummary = useCallback(async () => {
-    summaryRequest.current?.abort();
+    if (summaryRequest.current && !summaryRequest.current.signal.aborted) {
+      return;
+    }
     const sequence = ++summarySequence.current;
     if (!enabled || !source.summary) {
       setSummaryResult({ key: summaryKey, summary: null, loading: false, error: null });
@@ -66,8 +73,18 @@ export function useTaskAnalytics(
     setSummaryResult({ key: summaryKey, summary: null, loading: true, error: null });
     try {
       const response = await source.summary(date, username, taskId, controller.signal);
-      if (!validTaskSummary(response) || response.date !== date) {
-        throw new Error('A resposta do resumo é inválida ou não corresponde à data selecionada.');
+      if (
+        !validTaskSummary(response) ||
+        response.date !== date ||
+        (username &&
+          response.tasks.some((task) =>
+            task.collaborators.some((person) => person.username !== username),
+          )) ||
+        (taskId && response.tasks.some((task) => task.task_id !== taskId))
+      ) {
+        throw new Error(
+          'A resposta do resumo é inválida ou não corresponde aos filtros selecionados.',
+        );
       }
       if (!controller.signal.aborted && sequence === summarySequence.current) {
         setSummaryResult({ key: summaryKey, summary: response, loading: false, error: null });
@@ -81,6 +98,8 @@ export function useTaskAnalytics(
           error: cause?.message || 'Não foi possível carregar o resumo por Task.',
         });
       }
+    } finally {
+      if (summaryRequest.current === controller) summaryRequest.current = null;
     }
   }, [date, enabled, source, summaryKey, taskId, username]);
 
@@ -99,11 +118,13 @@ export function useTaskAnalytics(
     [loadSummary, loadTasks],
   );
 
-  useAutoRefresh(refresh, enabled && Boolean(source.summary));
+  useAutoRefresh(loadTasks, enabled, TASK_CATALOG_REFRESH_INTERVAL_MS);
+  useAutoRefresh(loadSummary, enabled && Boolean(source.summary));
 
   const retry = useCallback(() => {
     void refresh();
   }, [refresh]);
+  const retryTasks = useCallback(() => loadTasks(), [loadTasks]);
   const currentTasks = tasksResult.key === tasksKey ? tasksResult : emptyTasks;
   const currentSummary = summaryResult.key === summaryKey ? summaryResult : emptySummary;
 
@@ -117,7 +138,7 @@ export function useTaskAnalytics(
     summaryError: currentSummary.error,
     summaryMode: source.mode,
     retry,
-    retryTasks: loadTasks,
+    retryTasks,
     retrySummary: loadSummary,
   };
 }

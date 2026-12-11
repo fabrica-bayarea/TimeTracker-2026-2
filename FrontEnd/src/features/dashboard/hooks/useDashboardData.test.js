@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useDashboardData } from './useDashboardData';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { USER_CATALOG_REFRESH_INTERVAL_MS, useDashboardData } from './useDashboardData';
 import { api } from '../../../shared/api/api';
 
 vi.mock('../../../shared/api/api', () => ({
@@ -14,6 +14,7 @@ beforeEach(() => {
   api.users.mockResolvedValue([]);
   api.realtime.mockResolvedValue([]);
 });
+afterEach(() => vi.useRealTimers());
 
 describe('useDashboardData', () => {
   it('não consulta nem conserva dados sem a sessão do gestor', async () => {
@@ -46,7 +47,8 @@ describe('useDashboardData', () => {
     expect(result.current.updatedAt).toBeNull();
     expect(result.current.data.availability).toEqual({
       summary: false,
-      users: false,
+      users: true,
+      usersFresh: false,
       realtime: false,
     });
   });
@@ -56,6 +58,7 @@ describe('useDashboardData', () => {
     expect(result.current.data.availability).toEqual({
       summary: true,
       users: true,
+      usersFresh: true,
       realtime: true,
     });
     expect(result.current.updatedAt).toBeInstanceOf(Date);
@@ -124,5 +127,23 @@ describe('useDashboardData', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.data.availability.summary).toBe(false);
     expect(result.current.data.summary).toBeNull();
+  });
+
+  it('atualiza o catálogo de colaboradores menos vezes que métricas operacionais', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useDashboardData('2026-09-25', ''));
+    await act(async () => {});
+    expect(api.summary).toHaveBeenCalledOnce();
+    expect(api.users).toHaveBeenCalledOnce();
+    expect(api.realtime).toHaveBeenCalledOnce();
+
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(api.summary).toHaveBeenCalledTimes(2);
+    expect(api.realtime).toHaveBeenCalledTimes(2);
+    expect(api.users).toHaveBeenCalledOnce();
+
+    await act(async () => vi.advanceTimersByTimeAsync(USER_CATALOG_REFRESH_INTERVAL_MS - 30_000));
+    expect(api.users).toHaveBeenCalledTimes(2);
+    expect(result.current.data.availability.usersFresh).toBe(true);
   });
 });

@@ -46,6 +46,25 @@ test('detecta componentes de interface exclusivos dos mocks', () => {
   );
 });
 
+test('permite somente a referência ao worker usada pelo cleanup seguro', () => {
+  assert.deepEqual(
+    findDevMockArtifacts(
+      [],
+      [
+        {
+          file: 'assets/cleanup.js',
+          text: 'cleanupMockServiceWorkers("/mockServiceWorker.js")',
+        },
+      ],
+    ),
+    [],
+  );
+  assert.deepEqual(
+    findDevMockArtifacts([], [{ file: 'assets/app.js', text: 'mockServiceWorker.js worker code' }]),
+    ['assets/app.js: mockServiceWorker.js'],
+  );
+});
+
 test('detecta o bloqueio local de rotas sem mock', () => {
   assert.deepEqual(
     findDevMockArtifacts([], [{ file: 'assets/api.js', text: 'chamada real bloqueada' }]),

@@ -165,6 +165,34 @@ describe('DashboardPage', () => {
     expect(useDashboardData.mock.calls.at(-1)[1]).toBe('ana');
   });
 
+  it('limpa um colaborador removido após atualização bem-sucedida do catálogo', async () => {
+    useDashboardData.mockReturnValue({
+      data: fullData,
+      loading: false,
+      refreshing: false,
+      refresh: vi.fn(),
+    });
+    const { rerender } = render(<DashboardPage dark={false} toggleTheme={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'ana' } });
+
+    useDashboardData.mockReturnValue({
+      data: {
+        ...fullData,
+        users: [],
+        availability: { ...fullData.availability, usersFresh: true },
+      },
+      loading: false,
+      refreshing: false,
+      refresh: vi.fn(),
+    });
+    rerender(<DashboardPage dark={false} toggleTheme={vi.fn()} />);
+
+    expect(
+      await screen.findByText(/O colaborador selecionado não está mais disponível/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Usuário')).toHaveValue('');
+  });
+
   it('combina usuário e aplicativo na última atividade sem alterar os indicadores por aplicativo', () => {
     const data = {
       ...fullData,

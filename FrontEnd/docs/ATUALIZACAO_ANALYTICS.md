@@ -1,5 +1,35 @@
 # Atualização de analytics, regressão e homologação do Frontend
 
+**Atualização atual:** 10/12/2026. **Branch/commit inicial:** `main` / `688c03fcc36ae850269c273b4ead4d27a33ea30f`.
+
+## Estado atual — 10/12/2026
+
+- `GET /dashboard/attendance` e `GET /dashboard/tasks-summary` existem no Backend consultado. O Frontend envia Bearer, valida schema, data, timezone e correspondência dos filtros; `VITE_ENABLE_ATTENDANCE` e `VITE_ENABLE_TASK_ANALYTICS` permanecem em `0` por padrão.
+- `VITE_BUSINESS_TIMEZONE` é validado via fuso IANA antes de montar a aplicação; o padrão é `America/Sao_Paulo` e precisa corresponder a `BUSINESS_TIMEZONE`. O Backend consultado aplica o dia civil de negócio também ao resumo geral; os documentos históricos que descreviam divergência com `date(captured_at)` foram atualizados.
+- A rota avulsa `POST /activities/` e `POST /activities/sync` aceitam `task_id` opcional no Backend. O DTO `ActivityLogCreateDto` do Agent não declara `TaskId`, portanto a captura atual pelo Agent ainda não vincula Tasks. A migração exclusiva para sync não é requisito para esse vínculo.
+- Atualização de métricas usa 30 segundos; catálogos de Tasks e usuários usam 5 minutos. A atualização pausa com a aba oculta, retoma ao voltar e ignora duplicatas em voo. Attendance é atualizada somente para a data civil atual.
+- Builds das flags analíticas `0/0`, `1/0`, `0/1` e `1/1` passaram com verificação do bundle; o build seguro final foi restaurado a `0/0`.
+- Settings continua global e sem autenticação no Backend atual. A tela é somente leitura por padrão; `VITE_ENABLE_SETTINGS_WRITES=1` é opt-in de build para ambiente isolado/autorizado, sem substituir autorização do servidor.
+- A validação local final passou: 438 testes Vitest em 72 arquivos; cobertura 93,70% / 91,04% / 94,98% / 96,27%; 7 testes do runner, 15 smoke HTTP locais e 37 E2E locais passaram; 7 E2E reais foram ignorados. `npm audit` e a auditoria de produção encontraram 0 vulnerabilidades.
+
+## Dependências externas atuais
+
+Não havia API publicada/configurada, autorização nem contas descartáveis. A homologação real segue bloqueada. O Backend local ainda usa CORS com origem `*` e credenciais; Backend/DevOps precisam publicar origens explícitas e ambiente HTTPS autorizado antes da validação entre domínios. A issue #156 ainda cobre autorização/escopo da configuração e aplicação do limite salvo. Produtividade e timeline continuam sem contrato aprovado.
+
+## Reexecução
+
+```powershell
+cd FrontEnd
+npm.cmd run check:full
+npm.cmd run test:e2e
+npm.cmd audit
+npm.cmd audit --omit=dev
+```
+
+Habilite flags analíticas apenas em build destinado a homologação autorizada. Não defina `VITE_ENABLE_SETTINGS_WRITES=1` em ambiente compartilhado sem aprovação operacional explícita. Para API real, use os guardas do runner e siga [Pendências do Frontend](PENDENCIAS_FRONTEND.md).
+
+## Registro histórico — 04/12/2026
+
 **Data:** 04/12/2026. **Branch:** `main`. **Commit auditado:** `0e050fb8685bcd9597409b3f558c0090ee9058ac`. **Pacote:** `timetracker-dashboard@1.1.0`. `origin/main` e `upstream/main` apontaram para o mesmo commit; o working tree estava limpo antes da auditoria.
 
 ## Estado do Frontend

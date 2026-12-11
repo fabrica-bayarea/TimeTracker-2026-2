@@ -1,5 +1,23 @@
 # Alterações do frontend
 
+## 10/12/2026
+
+### Auditoria final, estabilização e homologação local
+
+**Base:** branch `main`, commit inicial `688c03fcc36ae850269c273b4ead4d27a33ea30f`; checkout limpo no início. Escritas somente em `FrontEnd/`; Backend, Agent e requisitos consultados em modo somente leitura.
+
+- **Proteção operacional:** Configurações permanece global e é somente leitura por padrão. PUT exige `VITE_ENABLE_SETTINGS_WRITES=1`; o cliente preserva Bearer e não afirma autorização que o Backend não aplica. A produção remove somente `/mockServiceWorker.js` e falha fechada se a limpeza do worker de demonstração falhar.
+- **Integrações e consistência:** timezone de negócio validado e configurável via `VITE_BUSINESS_TIMEZONE`; validadores analíticos aceitam fusos IANA e recusam divergência. Analytics validam data, username e Task. Relatórios descrevem escopo da equipe autenticada. O contrato atual aceita `task_id` na rota avulsa e sync; DTO do Agent ainda não o envia.
+- **Atualização e filtros:** utilitário `useAutoRefresh` movido para `src/shared/lib/`; métricas atualizam em 30s, catálogos em 5min, a aba oculta pausa polling e respostas válidas de catálogo reconciliam seleções. Em voo, consultas lentas não são canceladas por retry duplicado.
+- **Tasks:** proteção contra navegação/fechamento com rascunhos, confirmação de troca/cancelamento, limite explícito de 500 colaboradores, explicação do histórico em exclusão e atualização da lista para resultado ambíguo sem retry automático.
+- **Responsividade:** matriz E2E ampliada para 640px e 1280px, além de 320, 360, 375, 390, 768, 1024, 1366 e 1920px; zoom CSS 200% validado.
+- **Validação final:** `npm.cmd run check:full` passou com 438 testes Vitest em 72 arquivos; cobertura 93,70% statements, 91,04% branches, 94,98% functions e 96,27% lines; build 177,23 kB (56,66 kB gzip), bundle, 7 testes do runner, 15 smoke HTTP locais e 37 E2E locais aprovados, com 7 casos reais ignorados. `npm.cmd audit` e `npm.cmd audit --omit=dev` encontraram zero vulnerabilidades.
+- **Combinações:** builds `VITE_ENABLE_TASK_ANALYTICS`/`VITE_ENABLE_ATTENDANCE` em `0/0`, `1/0`, `0/1` e `1/1` passaram com verificação do bundle; o build final foi restaurado para `0/0`. `npm.cmd test` separado também passou com 438 testes.
+- **Comparação com baseline:** início em 419 testes/71 arquivos e 94,10% / 91,18% / 95,25% / 96,53% de cobertura. O resultado final permanece acima dos thresholds existentes; eles não foram alterados. Nenhuma dependência ou lockfile foi modificada nesta rodada.
+- **Bloqueios:** homologação de API real aguarda ambiente autorizado, credenciais descartáveis, CORS explícito e HTTPS. Issue #156, Agent TaskId, produtividade/timeline e decisão de PWA permanecem externos. Não houve commit, push, merge, issue, PR ou escrita fora de `FrontEnd/`.
+
+**Relatório A–S:** [Relatório de homologação](RELATORIO_HOMOLOGACAO_FRONTEND.md). **Evidências:** [Testes](TESTES.md), [Contratos da API](CONTRATOS_API.md), [Pendências Frontend](PENDENCIAS_FRONTEND.md) e [Pendências Backend](PENDENCIAS_BACKEND.md).
+
 ## 04/12/2026
 
 ### Integração, correção temporal e homologação local

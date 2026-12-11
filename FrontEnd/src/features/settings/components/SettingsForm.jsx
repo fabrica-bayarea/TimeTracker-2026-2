@@ -4,7 +4,17 @@ import {
   SuccessToast,
 } from '../../../shared/components/AsyncFeedback';
 
-export function SettingsForm({ form, status, error, dirty, load, updateField, restore, save }) {
+export function SettingsForm({
+  form,
+  status,
+  error,
+  dirty,
+  editable = false,
+  load,
+  updateField,
+  restore,
+  save,
+}) {
   return (
     <form
       onSubmit={save}
@@ -14,7 +24,10 @@ export function SettingsForm({ form, status, error, dirty, load, updateField, re
       {status === 'loading' && <LoadingSkeleton label="Carregando configurações…" lines={2} />}
       {form && (
         <>
-          <fieldset disabled={status === 'saving'} className="grid gap-4 sm:grid-cols-2">
+          <fieldset
+            disabled={status === 'saving' || !editable}
+            className="grid gap-4 sm:grid-cols-2"
+          >
             <legend className="sr-only">Parâmetros globais</legend>
             <label className="text-sm font-semibold">
               Intervalo de captura (segundos)
@@ -42,13 +55,16 @@ export function SettingsForm({ form, status, error, dirty, load, updateField, re
             </label>
           </fieldset>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button className="primary-button" disabled={status === 'saving' || !dirty}>
+            <button
+              className="primary-button"
+              disabled={!editable || status === 'saving' || !dirty}
+            >
               {status === 'saving' ? 'Salvando…' : 'Salvar configurações'}
             </button>
             <button
               type="button"
               className="secondary-button"
-              disabled={status === 'saving' || !dirty}
+              disabled={!editable || status === 'saving' || !dirty}
               onClick={restore}
             >
               Restaurar
@@ -62,6 +78,13 @@ export function SettingsForm({ form, status, error, dirty, load, updateField, re
               </span>
             )}
           </div>
+          {!editable && (
+            <p className="mt-3 text-sm muted" role="note">
+              Somente leitura. Para habilitar gravações neste ambiente autorizado, configure
+              VITE_ENABLE_SETTINGS_WRITES=1. A configuração é global e a API ainda não exige
+              autenticação para escrita.
+            </p>
+          )}
         </>
       )}
       {status === 'saved' && <SuccessToast>Configurações salvas.</SuccessToast>}

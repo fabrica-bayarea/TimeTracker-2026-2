@@ -1,4 +1,4 @@
-import { isIsoDate } from '../lib/date';
+import { isIsoDate, resolveBusinessTimezone } from '../lib/date';
 import { analyticsPath } from './analyticsCandidate';
 import { notifyAuthenticationRequired, readManagerAccessToken } from '../auth/sessionStorage';
 import {
@@ -342,11 +342,18 @@ export const api = {
     ),
   // Endpoints analíticos implementados no Backend; flags controlam a ativação por ambiente.
   attendance: async (date, username = '', signal) => {
+    const expectedTimezone = resolveBusinessTimezone();
     const data = await requestValidated(
       analyticsPath('attendance', date, username),
       validAttendance,
       { signal, authenticated: true },
     );
+    if (data.timezone !== expectedTimezone) {
+      throw new ApiError(
+        'A API e o Frontend usam fusos de negócio diferentes. Alinhe BUSINESS_TIMEZONE e VITE_BUSINESS_TIMEZONE antes de consultar estes dados.',
+        { type: 'invalid-response' },
+      );
+    }
     if (data.date !== date || (username && data.users.some((user) => user.username !== username))) {
       throw new ApiError('Resposta de jornada incompatível com os filtros', {
         type: 'invalid-response',
@@ -355,12 +362,26 @@ export const api = {
     return data;
   },
   taskSummary: async (date, username = '', taskId = '', signal) => {
+    const expectedTimezone = resolveBusinessTimezone();
     const data = await requestValidated(
       analyticsPath('tasks-summary', date, username, taskId),
       validTaskSummary,
       { signal, authenticated: true },
     );
-    if (data.date !== date || (taskId && data.tasks.some((task) => task.task_id !== taskId))) {
+    if (data.timezone !== expectedTimezone) {
+      throw new ApiError(
+        'A API e o Frontend usam fusos de negócio diferentes. Alinhe BUSINESS_TIMEZONE e VITE_BUSINESS_TIMEZONE antes de consultar estes dados.',
+        { type: 'invalid-response' },
+      );
+    }
+    if (
+      data.date !== date ||
+      (username &&
+        data.tasks.some((task) =>
+          task.collaborators.some((person) => person.username !== username),
+        )) ||
+      (taskId && data.tasks.some((task) => task.task_id !== taskId))
+    ) {
       throw new ApiError('Resposta de resumo incompatível com os filtros', {
         type: 'invalid-response',
       });
@@ -369,8 +390,13 @@ export const api = {
   },
   settings: (signal) =>
     validateResponse(request('/config/', { signal, authenticated: true }), validSettings),
-  saveSettings: (payload, signal) =>
-    validateResponse(
+  saveSettings: async (payload, signal) => {
+    if (import.meta.env?.VITE_ENABLE_SETTINGS_WRITES !== '1') {
+      throw new ApiError('As configurações estão em somente leitura neste ambiente.', {
+        type: 'client',
+      });
+    }
+    return validateResponse(
       request('/config/', {
         method: 'PUT',
         body: JSON.stringify(payload),
@@ -378,7 +404,8 @@ export const api = {
         authenticated: true,
       }),
       validSettings,
-    ),
+    );
+  },
   registerManager: async (credentials, signal) =>
     validateResponse(
       request('/auth/register', {

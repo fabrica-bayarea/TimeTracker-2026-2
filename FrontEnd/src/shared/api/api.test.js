@@ -6,6 +6,7 @@ const ACCESS_TOKEN = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYW5hZ2VyIn0.${'A'.repeat(
 
 beforeEach(() => {
   sessionStorage.setItem(MANAGER_ACCESS_TOKEN_KEY, ACCESS_TOKEN);
+  vi.stubEnv('VITE_ENABLE_SETTINGS_WRITES', '1');
 });
 
 afterEach(() => {
@@ -44,6 +45,20 @@ describe('mensagens HTTP seguras', () => {
 });
 
 describe('cliente da API', () => {
+  it('bloqueia PUT de configuração sem opt-in antes da rede', async () => {
+    vi.stubEnv('VITE_ENABLE_SETTINGS_WRITES', '0');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      api.saveSettings({ capture_interval_seconds: 10, idle_timeout_seconds: 300 }),
+    ).rejects.toMatchObject({
+      type: 'client',
+      message: expect.stringContaining('somente leitura'),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('usa localhost como padrão apenas no desenvolvimento', () => {
     expect(resolveApiBaseUrl(undefined, true, 'http://localhost:8000')).toBe(
       'http://localhost:8000',

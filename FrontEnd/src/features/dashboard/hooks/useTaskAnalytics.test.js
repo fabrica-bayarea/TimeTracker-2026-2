@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../../shared/api/api';
-import { useTaskAnalytics } from './useTaskAnalytics';
+import { TASK_CATALOG_REFRESH_INTERVAL_MS, useTaskAnalytics } from './useTaskAnalytics';
 
 vi.mock('../../../shared/api/api', () => ({ api: { tasks: vi.fn() } }));
 
@@ -124,7 +124,7 @@ describe('useTaskAnalytics', () => {
     expect(api.tasks).toHaveBeenCalledWith(expect.any(AbortSignal));
   });
 
-  it('ignora a resposta anterior do catálogo mesmo se o serviço não respeitar o cancelamento', async () => {
+  it('preserva uma consulta lenta e não inicia outro pedido de catálogo em paralelo', async () => {
     let finishFirst;
     const devApi = {
       tasks: vi
@@ -142,8 +142,10 @@ describe('useTaskAnalytics', () => {
     await waitFor(() => expect(finishFirst).toBeDefined());
 
     await act(async () => result.current.retryTasks());
-    expect(result.current.tasks).toEqual([task]);
-    await act(async () => finishFirst([]));
+    expect(devApi.tasks).toHaveBeenCalledTimes(1);
+    expect(devApi.tasks.mock.calls[0][0].aborted).toBe(false);
+    await act(async () => finishFirst([task]));
+    await waitFor(() => expect(result.current.tasks).toEqual([task]));
     expect(result.current.tasks).toEqual([task]);
   });
 
@@ -154,6 +156,44 @@ describe('useTaskAnalytics', () => {
     };
     const { result } = renderHook(() => useTaskAnalytics(devApi, summary.date, '', ''));
     await waitFor(() => expect(result.current.summaryError).toContain('não corresponde'));
+    expect(result.current.summary).toBeNull();
+  });
+
+  it('recusa colaboradores ou Tasks fora dos filtros selecionados', async () => {
+    const devApi = {
+      tasks: vi.fn().mockResolvedValue([task]),
+      taskSummary: vi
+        .fn()
+        .mockResolvedValueOnce({
+          ...summary,
+          tasks: [
+            {
+              task_id: task.id,
+              title: task.title,
+              total_seconds: 60,
+              collaborators: [{ id: 'd94a4d6c-8542-4c3e-889b-89db302ef4cc', username: 'bruno' }],
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          ...summary,
+          tasks: [
+            {
+              task_id: '111e4567-e89b-42d3-a456-426614174000',
+              title: 'Outra',
+              total_seconds: 60,
+              collaborators: [],
+            },
+          ],
+        }),
+    };
+    const { result, rerender } = renderHook(
+      ({ username, taskId }) => useTaskAnalytics(devApi, summary.date, username, taskId),
+      { initialProps: { username: 'ana', taskId: '' } },
+    );
+    await waitFor(() => expect(result.current.summaryError).toMatch(/filtros selecionados/));
+    rerender({ username: '', taskId: task.id });
+    await waitFor(() => expect(result.current.summaryError).toMatch(/filtros selecionados/));
     expect(result.current.summary).toBeNull();
   });
 
@@ -169,8 +209,10 @@ describe('useTaskAnalytics', () => {
     expect(devApi.taskSummary).toHaveBeenCalledTimes(1);
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
-    expect(devApi.tasks).toHaveBeenCalledTimes(2);
+    expect(devApi.tasks).toHaveBeenCalledTimes(1);
     expect(devApi.taskSummary).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(TASK_CATALOG_REFRESH_INTERVAL_MS - 30_000));
+    expect(devApi.tasks).toHaveBeenCalledTimes(2);
     unmount();
   });
 });

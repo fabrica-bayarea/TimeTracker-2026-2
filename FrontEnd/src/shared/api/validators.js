@@ -1,10 +1,15 @@
-import { isIsoDate } from '../lib/date';
+import { isIsoDate, isValidTimezone } from '../lib/date';
 
 const BASE64URL_SEGMENT_PATTERN = /^[A-Za-z0-9_-]+$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const OFFSET_TIMESTAMP_PATTERN = /(?:Z|[+-]\d{2}:\d{2})$/i;
 const TASK_TITLE_MAX_LENGTH = 200;
 const TASK_DESCRIPTION_MAX_LENGTH = 5000;
+export const TASK_COLLABORATOR_MAX = 500;
+
+export function canAssignAnotherCollaborator(count) {
+  return Number.isSafeInteger(count) && count < TASK_COLLABORATOR_MAX;
+}
 const TASK_TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/i;
 const ASSOCIATION_CODE_PATTERN = /^\d{6}$/;
@@ -112,7 +117,7 @@ export function validTaskCreatePayload(value) {
   if (!Object.hasOwn(payload, 'collaborator_ids')) return true;
   return (
     Array.isArray(payload.collaborator_ids) &&
-    payload.collaborator_ids.length <= 500 &&
+    payload.collaborator_ids.length <= TASK_COLLABORATOR_MAX &&
     payload.collaborator_ids.every(validUuid) &&
     uniqueBy(payload.collaborator_ids, (id) => id)
   );
@@ -136,7 +141,7 @@ export function validTaskUpdatePayload(value) {
   if (!Object.hasOwn(payload, 'collaborator_ids')) return true;
   return (
     Array.isArray(payload.collaborator_ids) &&
-    payload.collaborator_ids.length <= 500 &&
+    payload.collaborator_ids.length <= TASK_COLLABORATOR_MAX &&
     payload.collaborator_ids.every(validUuid) &&
     uniqueBy(payload.collaborator_ids, (id) => id)
   );
@@ -188,7 +193,7 @@ export function validAttendance(value) {
     value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
-    value.timezone === 'America/Sao_Paulo' &&
+    isValidTimezone(value.timezone) &&
     isIsoDate(value.date) &&
     validTimestamp(value.as_of) &&
     Array.isArray(value.users) &&
@@ -219,7 +224,7 @@ export function validTaskHours(value) {
     isIsoDate(value.start_date) &&
     isIsoDate(value.end_date) &&
     value.start_date <= value.end_date &&
-    value.timezone === 'America/Sao_Paulo' &&
+    isValidTimezone(value.timezone) &&
     Array.isArray(value.tasks) &&
     value.tasks.every(
       (task) =>
@@ -244,7 +249,7 @@ export function validTaskSummary(value) {
     !Array.isArray(value) &&
     Object.keys(value).every((field) => ['date', 'timezone', 'tasks'].includes(field)) &&
     isIsoDate(value.date) &&
-    value.timezone === 'America/Sao_Paulo' &&
+    isValidTimezone(value.timezone) &&
     Array.isArray(value.tasks) &&
     value.tasks.every(
       (task) =>

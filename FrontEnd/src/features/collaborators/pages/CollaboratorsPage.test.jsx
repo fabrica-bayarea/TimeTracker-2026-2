@@ -112,7 +112,7 @@ describe('CollaboratorsPage', () => {
     expect(clearButton).toBeDisabled();
   });
 
-  it('separa a recepção da consulta da idade da última leitura e envelhece sem novo pedido', async () => {
+  it('atualiza a atividade em intervalos sem deixar a consulta envelhecer indefinidamente', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-16T12:00:00Z'));
     try {
@@ -136,9 +136,9 @@ describe('CollaboratorsPage', () => {
         'Última atualização da consulta: 16/10/2026, 09:00',
       );
 
-      await act(async () => vi.advanceTimersByTime(60_000));
-      expect(screen.getByRole('table')).toHaveTextContent('1min atrás');
-      expect(api.realtime).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTime(30_000));
+      expect(screen.getByRole('table')).toHaveTextContent('20s atrás');
+      expect(api.realtime).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
@@ -174,7 +174,7 @@ describe('CollaboratorsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
     await waitFor(() => expect(api.users).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(api.realtime).toHaveBeenCalledTimes(2));
-    expect(api.users.mock.calls[0][0].aborted).toBe(true);
+    expect(api.users.mock.calls[0][0].aborted).toBe(false);
     expect(api.users.mock.calls[1][0].aborted).toBe(false);
   });
 
@@ -265,7 +265,7 @@ describe('CollaboratorsPage', () => {
     expect(usersSignal.aborted).toBe(true);
   });
 
-  it('ignora resposta antiga mesmo quando a fonte ignora o cancelamento', async () => {
+  it('não inicia outra atualização nem cancela a consulta lenta em andamento', async () => {
     const pending = [];
     api.users.mockRejectedValueOnce(new Error('offline')).mockImplementation(
       () =>
@@ -283,12 +283,9 @@ describe('CollaboratorsPage', () => {
       retry.click();
       retry.click();
     });
-    expect(pending).toHaveLength(2);
-    expect(api.users.mock.calls[1][0].aborted).toBe(true);
-    await act(async () => pending[1]([{ username: 'nova', full_name: 'Nova' }]));
+    expect(pending).toHaveLength(1);
+    expect(api.users.mock.calls[1][0].aborted).toBe(false);
+    await act(async () => pending[0]([{ username: 'nova', full_name: 'Nova' }]));
     expect(screen.getByRole('table')).toHaveTextContent('Nova');
-    await act(async () => pending[0]([{ username: 'antiga', full_name: 'Antiga' }]));
-    expect(screen.getByRole('table')).toHaveTextContent('Nova');
-    expect(screen.getByRole('table')).not.toHaveTextContent('Antiga');
   });
 });

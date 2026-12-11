@@ -1,5 +1,113 @@
 # Relatório de homologação do Frontend — TimeTracker 2026.2
 
+**Auditoria atual:** 10/12/2026. **Branch/commit inicial:** `main` / `688c03fcc36ae850269c273b4ead4d27a33ea30f`. **Pacote:** `timetracker-dashboard@1.1.0`. Checkout limpo no início.
+
+## Relatório final — 10/12/2026 (A–S)
+
+### A. Resumo executivo
+
+O Frontend foi estabilizado e validado localmente. As alterações cobrem configurações globais em modo somente leitura por padrão, limpeza restrita do Service Worker de demonstração, timezone IANA configurável, reconciliação segura de filtros, atualização automática e contenção de requisições simultâneas, proteção contra perda de formulários e limites/erros de Tasks. As verificações locais passaram. A homologação externa permanece bloqueada por falta de API/URL, autorização e contas descartáveis; o CORS atual do Backend também precisa ser restringido.
+
+### B. Branch, commit e estado inicial
+
+O checkout local estava na branch `main`, commit `688c03fcc36ae850269c273b4ead4d27a33ea30f`, sem mudanças staged, unstaged ou untracked antes do trabalho. Os remotes locais `origin` e `upstream` foram identificados. O trabalho autorizado foi executado sob `FrontEnd/`.
+
+### C. Diagnóstico antes das mudanças
+
+O baseline de `npm ci` e `npm run check:full` passou. Vitest registrou 419 testes em 71 arquivos; cobertura: 94,10% statements, 91,18% branches, 95,25% functions e 96,53% lines. O bundle e as verificações independentes passaram; Playwright local registrou 35 aprovados e 7 casos de API real ignorados. Os achados priorizados foram PUT global sem proteção operacional no cliente, incompatibilidade fixa de timezone nos validadores, limpeza de mocks/worker sem regressão de transição, ausência de polling coerente para catálogos/colaboradores, reconciliação de filtros após consulta válida e riscos de saída com rascunho de Task.
+
+### D. Arquivos criados, modificados e removidos
+
+Foram modificados `.env.example`, `README.md`, os documentos técnicos em `docs/`, `e2e/app.spec.js`, `e2e/run.mjs`, os verificadores de bundle e arquivos de `src/` em `main`, Settings, Dashboard, Relatórios, Tasks, Colaboradores, API e utilitários compartilhados. `useAutoRefresh` foi movido de `src/features/dashboard/hooks/` para `src/shared/lib/` com o respectivo teste. Não houve exclusão funcional de arquivos; o par antigo do hook aparece como remoção/adicionamento devido à mudança de caminho. A lista completa é conferível no `git status --short` do checkout.
+
+### E. Problemas corrigidos e evidências
+
+- Settings mantém leitura, mas bloqueia PUT por padrão; gravação requer `VITE_ENABLE_SETTINGS_WRITES=1` e continua descrita como global/sem autorização atual no Backend. Testes cobrem somente leitura e opt-in.
+- A inicialização valida `VITE_BUSINESS_TIMEZONE`, compara fuso retornado por attendance/task summary e interrompe montagem em configuração inválida. Validadores aceitam fusos IANA; horários continuam usando o fuso da API.
+- Em modo real, o cliente remove somente o worker com caminho exato `/mockServiceWorker.js`; falha de limpeza impede montagem e chamadas, sem remover workers de outras aplicações. Testes e verificador permitem apenas o módulo de limpeza no bundle.
+- Dashboard e Relatórios só limpam seleções após catálogo atualizado com sucesso; falhas preservam filtros. Catálogos usam intervalo de 5 minutos, métricas 30 segundos; polling pausa em aba oculta e retoma ao retornar.
+- Colaboradores usam polling compartilhado e mantêm status fornecido pela API. Requisições duplicadas não abortam consultas lentas.
+- Formulário de Task protege navegação/fechamento e troca de Task com rascunho; confirmação de exclusão explica o efeito histórico, e falha ambígua oferece atualização sem retry automático. A atribuição limita 500 pessoas.
+- Mensagem de Relatórios descreve escopo autenticado da equipe. Matriz E2E inclui 640px e 1280px.
+
+### F. Problemas já resolvidos e preservados
+
+Foram preservados o JWT do gestor, isolamento implementado nas rotas privadas locais, CRUD autenticado de Tasks, integração dos contratos de attendance/task summary, respostas de realtime determinadas pelo Backend, data civil definida pelo timezone de negócio, apresentação do `as_of`, exportações diárias e carregamento lazy das páginas. Nenhuma rota nova foi inventada.
+
+### G. Problemas não corrigidos e justificativas
+
+Não há URL, API real, autorização nem contas descartáveis para homologar login, CRUD, isolamento, filtros, exportações, CORS ou TLS. `/config/` continua global e sem autenticação no Backend; a UI é protegida operacionalmente, mas isso não substitui autorização no servidor. O limite global salvo ainda não governa os estados realtime conforme a issue #156. Produtividade, timeline e jornada formal não têm contrato aprovado. A acessibilidade automatizada passou; leitor de tela, zoom nativo e navegadores/dispositivos adicionais exigem validação humana.
+
+### H. Alterações de contratos e integrações
+
+`VITE_BUSINESS_TIMEZONE` deve corresponder a `BUSINESS_TIMEZONE`, com padrão `America/Sao_Paulo`. `validAttendance` e `validTaskSummary` aceitam fuso IANA e o cliente rejeita divergência de timezone/data/filtros. Ambos `POST /activities/` e `POST /activities/sync` aceitam `task_id` no Backend consultado; `agent/Dtos/ApiDtos.cs::ActivityLogCreateDto` não declara `TaskId`, então a mudança de envio cabe à equipe Agent. O modo real mantém flags analíticas em `0`; o modo E2E interceptado liga apenas a proteção local de Settings.
+
+### I. Testes executados, comandos e skips
+
+- `npm.cmd ci`: passou; 0 vulnerabilidades; avisos de scripts opcionais de `esbuild`/`msw` não aprovados pela política local. Lockfile permaneceu inalterado.
+- `npm.cmd test`: 438 passaram em 72 arquivos.
+- Baseline `npm.cmd run check:full`: passou com 419 testes Vitest/71 arquivos, bundle, runner, smoke HTTP e 35 E2E locais; 7 E2E reais ignorados.
+- Final `npm.cmd run check:full`: passou com 438 testes Vitest/72 arquivos, bundle, 7 testes do runner, 15 smoke HTTP simulados e 37 E2E locais; 7 casos reais ignorados.
+- As larguras cobertas são 320, 360, 375, 390, 640, 768, 1024, 1280, 1366 e 1920px; zoom CSS 200% passou.
+- Builds com `VITE_ENABLE_TASK_ANALYTICS`/`VITE_ENABLE_ATTENDANCE` em `0/0`, `1/0`, `0/1` e `1/1` passaram; `0/0` foi restaurado no build final.
+- `npm.cmd run lint`, `format:check`, `typecheck`, `test:bundle`, `test:independent`, `npm.cmd audit` e `npm.cmd audit --omit=dev`: passaram; as auditorias reportaram 0 vulnerabilidades.
+- Falhas intermediárias de formatação e expectativas de testes prévias foram corrigidas; a execução final não teve falhas Vitest, build ou E2E local.
+
+### J. Cobertura anterior e posterior
+
+Baseline: 94,10% statements, 91,18% branches, 95,25% functions e 96,53% lines. Final: 93,70%, 91,04%, 94,98% e 96,27%, respectivamente. A cobertura caiu em relação ao baseline, mas todos os thresholds existentes passaram e não foram alterados.
+
+### K. Auditoria de dependências
+
+`npm audit` e `npm audit --omit=dev` reportaram 0 vulnerabilidades na auditoria atual. Nenhuma dependência ou lockfile foi alterado nesta rodada.
+
+### L. Resultado da acessibilidade
+
+Playwright com axe-core passou nos cenários automatizados de Login, Dashboard, Tasks, Colaboradores, Relatórios e Configurações; os cenários de teclado/foco em menu mobile e contraste em tema escuro também passaram. Não foi executado teste manual com leitor de tela nem em outros navegadores.
+
+### M. Resultado do build e verificação de mocks
+
+`npm run build` passou. Bundle principal: 177,23 kB (56,66 kB gzip). Seis testes do verificador passaram; MSW, handlers, fixtures e rotas demonstrativas ficaram fora do bundle. O módulo seguro de limpeza do worker ocupa 0,82 kB (0,46 kB gzip). O E2E recompilou o principal em 177,08 kB (56,60 kB gzip).
+
+### N. Limitações da homologação real
+
+Os sete casos reais não iniciaram rede, login ou CRUD porque não há URL, autorização e credenciais descartáveis configuradas. Não foi feita escrita em API compartilhada nem validada integração real Agent → Backend → Dashboard.
+
+### O. Pendências de Backend, Agent, DevOps e Requisitos
+
+Backend/DevOps: CORS com origens explícitas e ambiente HTTPS autorizado; proteção/autorização de `/config/`; aplicação do limite de inatividade salvo. Agent: incluir `TaskId` no DTO/caminho aprovado e homologar ingestão; consulta autenticada das Tasks atribuídas permanece pendente. Produto: decidir escopo de PWA e, se aplicável, contratos de produtividade/timeline.
+
+### P. Rastreabilidade das issues
+
+A integração e validação local são relacionadas à #157; ambiente, CORS e HTTPS são relacionados à #141. Segurança e semântica de Settings permanecem relacionadas à #156. A sugestão de PR abaixo usa `Refs`, sem fechar issues que dependem de validação externa.
+
+### Q. Confirmação de escopo dos arquivos
+
+`git status --short` confirma que todos os caminhos alterados estão sob `FrontEnd/`. Backend, Agent, requisitos, raiz, workflows e demais arquivos fora desse diretório não foram escritos. Nenhum commit, push, merge, issue ou Pull Request foi criado.
+
+### R. Sugestão de título e descrição de Pull Request
+
+**Título:** `Estabiliza integração e proteção operacional do Frontend`
+
+**Descrição:**
+
+```text
+Estabiliza timezone, analytics, atualização de catálogos e reconciliação de filtros.
+Protege configurações globais por opt-in, a transição do worker de demonstração e rascunhos de Tasks.
+Amplia regressões de contratos, polling, exclusões, acessibilidade automatizada e larguras responsivas.
+
+Refs #157
+Refs #141
+```
+
+### S. Parecer final de prontidão
+
+**Classificação 4 — Frontend funcional e validado localmente, aguardando homologação externa.** A classificação não cobre autorização/CORS/TLS reais, comportamento do Agent ou persistência; os sete casos reais seguem bloqueados.
+
+---
+
+## Registro histórico — relatório de 04/12/2026
+
 **Data:** 04/12/2026. **Branch:** `main`. **Commit auditado:** `0e050fb8685bcd9597409b3f558c0090ee9058ac`. **Pacote:** `timetracker-dashboard@1.1.0`.
 
 ## A. Resumo executivo

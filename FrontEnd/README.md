@@ -1,8 +1,8 @@
 # TimeTrack — Frontend
 
-Frontend do **TimeTrack**, responsável pela interface web do dashboard. A aplicação consulta os dados disponíveis na API FastAPI e utiliza navegação por hash, sem React Router. Atualmente, não possui manifest nem service worker e não é instalável como PWA.
+Frontend do **TimeTrack**, responsável pela interface web do dashboard. A aplicação consulta os dados disponíveis na API FastAPI e utiliza navegação por hash, sem React Router. Não registra worker próprio nem possui manifest de PWA; ao iniciar em modo real, remove somente o worker MSW desta aplicação caso ele tenha sido registrado antes.
 
-> **Estado em 04/12/2026:** em `main`, commit `0e050fb8685bcd9597409b3f558c0090ee9058ac`, o Backend inclui `GET /dashboard/tasks-summary` e `GET /dashboard/attendance`. O Frontend envia Bearer, valida schemas e integra os cards com flags independentes. Elas ficam em `0` por padrão em deploys sem homologação real; em ambiente de desenvolvimento/homologação autorizado, configure a flag desejada como `1`. A data dos filtros usa `America/Sao_Paulo`. Produtividade e timeline não têm contrato aprovado. O Agent deste checkout ainda envia atividades pela rota legada e pode não fornecer vínculos de Task. A API real não está configurada neste workspace; CORS explícito e HTTPS permanecem pendências de Backend/DevOps. Consulte [Contratos da API](docs/CONTRATOS_API.md), [Pendências Backend](docs/PENDENCIAS_BACKEND.md), [Pendências Frontend](docs/PENDENCIAS_FRONTEND.md) e [Relatório de homologação](docs/RELATORIO_HOMOLOGACAO_FRONTEND.md).
+> **Estado auditado em 10/12/2026:** branch `main`, commit inicial `688c03fcc36ae850269c273b4ead4d27a33ea30f`, checkout limpo. O Backend local contém `GET /dashboard/tasks-summary` e `GET /dashboard/attendance`; o Frontend envia Bearer, valida filtros/respostas e mantém ambas as flags em `0` por padrão. `VITE_BUSINESS_TIMEZONE` deve corresponder a `BUSINESS_TIMEZONE` no Backend e usa `America/Sao_Paulo` por padrão. `/config/` é global e ainda aceita PUT sem autenticação no Backend; o Frontend fica em somente leitura por padrão e exige `VITE_ENABLE_SETTINGS_WRITES=1` em um build autorizado. A API real não foi homologada; CORS explícito e HTTPS seguem pendentes de Backend/DevOps. O DTO atual do Agent não envia `task_id` na captura avulsa. Produtividade e timeline não têm contrato aprovado. Veja [Relatório de homologação](docs/RELATORIO_HOMOLOGACAO_FRONTEND.md), [Contratos da API](docs/CONTRATOS_API.md), [Pendências Backend](docs/PENDENCIAS_BACKEND.md) e [Pendências Frontend](docs/PENDENCIAS_FRONTEND.md).
 
 O realtime apresenta os estados `online`, `ausente` e `offline` recebidos da API; usuários sem entrada realtime são identificados como “Sem dados”. Consulte [Arquitetura](docs/ARQUITETURA.md) e [Funcionalidades](docs/FUNCIONALIDADES.md) para a semântica e os limites desses estados.
 
@@ -104,6 +104,8 @@ npm run dev
 ```
 
 `VITE_API_URL` define a origem da API. Se estiver vazia, o desenvolvimento usa `http://localhost:8000` e o build de produção usa a mesma origem do Frontend, adequada a um proxy reverso. Quando a API estiver em outra origem, configure a URL no ambiente de build; em páginas HTTPS, essa origem também deve usar HTTPS. A API precisa permitir a origem do Frontend em CORS quando forem origens distintas.
+
+`VITE_BUSINESS_TIMEZONE` deve corresponder a `BUSINESS_TIMEZONE` no Backend; o padrão é `America/Sao_Paulo`. As consultas de jornada e resumo por Task continuam desligadas por padrão. `/config/` é global e o Backend atual não exige autenticação; mantenha `VITE_ENABLE_SETTINGS_WRITES=0` fora de um ambiente autorizado e isolado. Defina `VITE_ENABLE_SETTINGS_WRITES=1` somente no build em que o PUT global foi aprovado operacionalmente. Veja [.env.example](.env.example) e [Contratos da API](docs/CONTRATOS_API.md).
 
 ## Validar
 

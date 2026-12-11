@@ -20,9 +20,13 @@ vi.mock('../shared/api/api', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('VITE_ENABLE_SETTINGS_WRITES', '1');
   api.tasks.mockResolvedValue([]);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe('estados de integração', () => {
   it('não mostra zero de usuários online quando o realtime falha', async () => {

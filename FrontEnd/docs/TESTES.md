@@ -2,7 +2,30 @@
 
 Este documento registra a execução atual e sua baseline. Resultados anteriores foram preservados como histórico em [Alterações](ALTERACOES.md).
 
-## Execução atual — 04/12/2026
+## Execução atual — 10/12/2026
+
+**Branch/commit inicial:** `main` / `688c03fcc36ae850269c273b4ead4d27a33ea30f`; checkout limpo antes da auditoria. **Ambiente:** Windows, Node.js 24.22.3, npm 11.19.1, Chromium do Playwright. `npm ci` terminou com código 0, lockfile inalterado e 0 vulnerabilidades.
+
+| Verificação                               | Baseline antes das mudanças                 | Resultado final observado                                                       | Status                          |
+| ----------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------- |
+| ESLint, Prettier e typecheck              | passaram                                    | passaram                                                                        | APROVADO                        |
+| Vitest                                    | 419 testes em 71 arquivos                   | 438 aprovados em 72 arquivos; 0 falhas/ignorados                                | APROVADO                        |
+| Statements / branches / functions / lines | 94,10% / 91,18% / 95,25% / 96,53%           | 93,70% / 91,04% / 94,98% / 96,27%                                               | APROVADO; thresholds cumpridos  |
+| Build de produção e bundle                | passou; principal 175,50 kB / 56,13 kB gzip | passou; principal 177,23 kB / 56,66 kB gzip; 6 verificações do bundle aprovadas | APROVADO                        |
+| Builds das flags analíticas               | histórico anterior                          | `0/0`, `1/0`, `0/1` e `1/1` passaram; build seguro `0/0` restaurado             | APROVADO                        |
+| Testes independentes                      | runner 7; smoke HTTP 15                     | runner 7; smoke HTTP 15                                                         | APROVADO (smoke simulado local) |
+| Playwright local, após ampliar a matriz   | 35 aprovados, 7 reais ignorados             | 37 aprovados, 7 reais ignorados; 44 cenários totais                             | APROVADO (local)                |
+| Larguras e ampliação                      | matriz anterior sem 640px e 1280px          | 320, 360, 375, 390, 640, 768, 1024, 1280, 1366 e 1920px; zoom CSS de 200%       | APROVADO                        |
+| `npm audit` / `npm audit --omit=dev`      | 0 / 0 vulnerabilidades                      | 0 / 0 vulnerabilidades                                                          | APROVADO                        |
+| E2E com API real                          | sem ambiente autorizado                     | 7 casos ignorados antes de rede/login/CRUD                                      | BLOQUEADO por ambiente          |
+
+`npm test` e `npm run check:full` passaram com 438 testes em 72 arquivos; o check completo também passou com 37 E2E locais, enquanto os 7 casos reais continuaram ignorados. Os quatro builds de flags foram verificados sem chamadas externas, e o build final seguro `0/0` foi restaurado. A queda de cobertura relativa ao baseline está medida acima; todos os thresholds existentes passaram, sem alterá-los. O build inclui um módulo de limpeza de 0,82 kB (0,46 kB gzip) para remover somente o worker MSW conhecido; MSW, handlers e fixtures não aparecem no bundle.
+
+`npm ci` mostrou avisos de scripts opcionais do `esbuild` e `msw` não aprovados pela política local, sem impedir instalação ou verificações. Não houve atualização do lockfile nem alteração de dependências nesta auditoria. Testes intermediários encontraram falhas de formato e expectativas antigas de retries; os arquivos alterados foram corrigidos e a execução final passou sem falhas.
+
+Não houve chamada à API real. Não há URL/autorização/credenciais descartáveis configuradas e o CORS do Backend local ainda usa origem wildcard com credenciais; veja [Pendências Backend](PENDENCIAS_BACKEND.md#be-03--configurar-cors-e-deploy-https-por-ambiente). Os resultados HTTP locais são simulados e não comprovam persistência, autorização, CORS, TLS ou isolamento.
+
+## Execução anterior — 04/12/2026 (histórica)
 
 **Branch/commit:** `main` / `0e050fb8685bcd9597409b3f558c0090ee9058ac`; remotes `origin/main` e `upstream/main` iguais. **Ambiente:** Windows, Node.js 24.22.3, npm 11.19.1, Chromium do Playwright. O working tree estava limpo antes da auditoria.
 

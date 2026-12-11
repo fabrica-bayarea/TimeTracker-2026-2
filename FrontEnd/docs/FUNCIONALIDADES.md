@@ -1,6 +1,6 @@
 # Funcionalidades do Frontend
 
-Inventário do comportamento observável em **04/12/2026**, sobre a branch `main`, commit auditado `0e050fb8685bcd9597409b3f558c0090ee9058ac`. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada.
+Inventário do comportamento observável em **10/12/2026**, branch local `main`, commit inicial auditado `688c03fcc36ae850269c273b4ead4d27a33ea30f`. “Implementado” descreve comportamento presente no Frontend; não significa aceite completo de um requisito nem homologação contra uma API implantada. O estado anterior a 04/12 está preservado em [Alterações](ALTERACOES.md).
 
 ## Login e sessão
 
@@ -14,7 +14,7 @@ O código pode ser exibido e copiado pelo gestor. A associação ponta a ponta a
 
 **Estado:** dados diários e realtime implementados; jornada e resumo por Task integrados ao contrato local do Backend e habilitados por ambiente; homologação real pendente.
 
-O Painel consulta resumo diário, equipe, estado de atividade e código do gestor. `GET /dashboard/attendance` fornece primeiro e último registro por colaborador e o instante de atualização `as_of`; `GET /dashboard/tasks-summary` fornece segundos agregados por Task e colaboradores. As duas chamadas são autenticadas e controladas por flags independentes. O botão Atualizar também renova a jornada e o resumo por Task. Filtros de data e colaborador afetam as fontes compatíveis; `task_id` afeta somente o resumo por Task. A data atual dos filtros é calculada em `America/Sao_Paulo`, independente do fuso do navegador. O Dashboard não descreve primeiro/último registro como entrada, saída ou jornada concluída.
+O Painel consulta resumo diário, equipe, estado de atividade e código do gestor. `GET /dashboard/attendance` fornece primeiro e último registro por colaborador e o instante de atualização `as_of`; `GET /dashboard/tasks-summary` fornece segundos agregados por Task e colaboradores. As duas chamadas são autenticadas e controladas por flags independentes. O botão Atualizar também renova a jornada e o resumo por Task. Filtros de data e colaborador afetam as fontes compatíveis; `task_id` afeta somente o resumo por Task. A data atual usa `VITE_BUSINESS_TIMEZONE` (padrão `America/Sao_Paulo`), que deve corresponder ao Backend, independente do fuso do navegador. O Dashboard não descreve primeiro/último registro como entrada, saída ou jornada concluída.
 
 Os cards de jornada e resumo por Task distinguem carregamento, falha, vazio e valores válidos; quando a flag correspondente está desligada, indicam indisponibilidade por configuração do ambiente. MSW pode mostrar apenas demonstração. Produtividade e timeline por Task continuam indisponíveis porque não há contratos nem regras aprovadas. O Frontend não converte atividade por categoria em produtividade nem estima duração a partir de snapshots realtime. A integração local está pronta; a comprovação contra uma API implantada permanece em [FE-01/FE-02](PENDENCIAS_FRONTEND.md).
 
@@ -28,27 +28,27 @@ online, ausente e offline são rótulos calculados pelo Backend a partir de ativ
 
 ## Tasks
 
-**Estado:** CRUD autenticado e atribuição da equipe implementados; monitoramento pelo Agent e analytics reais não integrados.
+**Estado:** CRUD autenticado e atribuição da equipe implementados; monitoramento pelo Agent e analytics reais não homologados.
 
 A tela lista, cria, edita e remove Tasks pelo CRUD do Backend. O formulário consulta /users/ com Bearer e valida UUIDs antes de oferecer atribuições; o Backend confirma a equipe ao salvar. Busca e ordenação são locais à lista. Atribuição não inicia captura nem garante que o Agent receba a Task.
 
-Com VITE_USE_MOCKS=true em desenvolvimento, o CRUD demonstrativo persiste apenas em memória. Tarefas e analytics do MSW não são dados da API real. A consulta de Tasks pelo Agent ainda depende de Backend/Agent (BE-11), e a associação entre atividade e Task depende de BE-12.
+Com VITE_USE_MOCKS=true em desenvolvimento, o CRUD demonstrativo persiste apenas em memória. Tarefas e analytics do MSW não são dados da API real. A consulta de Tasks pelo Agent ainda depende de Backend/Agent (BE-11). O Backend aceita `task_id` opcional tanto em `POST /activities/` quanto em `POST /activities/sync`; o DTO `ActivityLogCreateDto` atual do Agent não envia `TaskId`, então essa integração depende de mudança no Agent e de homologação ponta a ponta (BE-12).
 
 ## Configurações
 
-**Estado:** leitura e edição de valores globais do sistema.
+**Estado:** leitura de valores globais; edição protegida por opt-in operacional.
 
-A tela lê e grava intervalo de captura e limite de inatividade em /config/. Exige valores inteiros positivos, sinaliza alteração não salva, permite restaurar valores e cancela consultas ao sair. O Backend observado não exige JWT nem aplica escopo de gestor para esse endpoint. O realtime ainda usa limites próprios, de modo que salvar idle_timeout_seconds não garante mudança do status recebido.
+A tela lê intervalo de captura e limite de inatividade em `/config/`. Exige valores inteiros positivos, sinaliza alterações não salvas, permite restaurar valores e protege navegação e fechamento enquanto há rascunho. As gravações ficam desativadas por padrão; um build autorizado pode habilitá-las com `VITE_ENABLE_SETTINGS_WRITES=1`. O endpoint é global e o Backend observado não exige JWT nem aplica escopo de gestor. O realtime ainda usa limites próprios; salvar `idle_timeout_seconds` não garante mudança do status recebido. A autorização no servidor e a aplicação efetiva do limite seguem pendentes da issue #156.
 
-Escopo global ou por gestor aguarda decisão, e a integração do limite com o realtime continua pendente: [BE-05](PENDENCIAS_BACKEND.md#be-05--aplicar-o-limite-salvo-de-inatividade-ao-realtime) e [BE-13](PENDENCIAS_BACKEND.md#be-13--definir-acesso-a-configurações-e-categorias).
+O contrato atual é global; política de autorização e integração do limite com o realtime continuam pendentes: [BE-05](PENDENCIAS_BACKEND.md#be-05--aplicar-o-limite-salvo-de-inatividade-ao-realtime) e [BE-13](PENDENCIAS_BACKEND.md#be-13--definir-acesso-a-configurações-e-categorias).
 
 ## Relatórios
 
 **Estado:** exportação diária de resumo por categoria; requisitos de relatório completo permanecem parciais.
 
-A página filtra por data e, quando /users/ responde, por colaborador. Exporta CSV ou PDF via endpoints de resumo diário e verifica status, MIME e conteúdo não vazio antes de iniciar o download.
+A página filtra por data e, quando /users/ responde, por colaborador. Permite atualizar manualmente o catálogo de usuários; um filtro removido só é limpo após resposta válida e o aviso é não intrusivo. Exporta CSV ou PDF via endpoints de resumo diário e verifica status, MIME e conteúdo não vazio antes de iniciar o download.
 
-O CSV contém username, category e total_seconds; o PDF contém data, total por colaborador e duração por categoria. Não são relatórios por intervalo, Task, aplicação, jornada ou hora extra. Segurança de conteúdo CSV e título do PDF dependem de BE-08.
+O CSV contém username, category e total_seconds; o Backend aplica sanitização básica contra Formula Injection. O PDF contém data, total por colaborador e duração por categoria; seu título ainda depende de ajuste em BE-08. Não são relatórios por intervalo, Task, aplicação, jornada ou hora extra.
 
 ## Acessibilidade e responsividade
 

@@ -83,12 +83,38 @@ describe('application startup', () => {
     expect(state.render.mock.calls.at(-1)[0].type).not.toBe('main');
   });
 
-  it('ignores VITE_USE_MOCKS outside development', async () => {
+  it('cleans the exact demonstration worker before rendering production data', async () => {
     vi.stubEnv('DEV', false);
     await loadMain();
 
     expect(state.startDevMocks).not.toHaveBeenCalled();
-    expect(state.cleanupMockServiceWorkers).not.toHaveBeenCalled();
+    expect(state.cleanupMockServiceWorkers).toHaveBeenCalledOnce();
     expect(state.render.mock.calls.at(-1)[0].type).not.toBe('main');
+  });
+
+  it('does not render real data when production cleanup fails', async () => {
+    vi.stubEnv('DEV', false);
+    state.cleanupMockServiceWorkers.mockRejectedValueOnce(new Error('storage unavailable'));
+    await loadMain();
+
+    expect(state.startDevMocks).not.toHaveBeenCalled();
+    expect(state.render.mock.calls.at(-1)[0].props.role).toBe('alert');
+    expect(collectText(state.render.mock.calls.at(-1)[0])).toContain(
+      'Não foi possível remover o Service Worker demonstrativo',
+    );
+  });
+
+  it('recusa fuso de negócio inválido antes de iniciar mocks ou montar a aplicação', async () => {
+    vi.stubEnv('VITE_BUSINESS_TIMEZONE', 'Not/A_Timezone');
+    await loadMain();
+
+    expect(state.startDevMocks).not.toHaveBeenCalled();
+    expect(state.cleanupMockServiceWorkers).not.toHaveBeenCalled();
+    expect(collectText(state.render.mock.calls.at(-1)[0])).toContain(
+      'VITE_BUSINESS_TIMEZONE deve conter um fuso IANA válido',
+    );
+    expect(collectText(state.render.mock.calls.at(-1)[0])).toContain(
+      'Nenhuma consulta à API foi iniciada',
+    );
   });
 });
