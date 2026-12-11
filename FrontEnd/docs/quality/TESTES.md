@@ -6,15 +6,15 @@ Este documento registra a execução atual e sua baseline. Resultados anteriores
 
 **Base:** branch `main`, commit anterior às mudanças `8174d47061fce04fc3305d4a73ecb53c2c240bfa`; 203 arquivos rastreados em `FrontEnd/`. O baseline foi executado antes das movimentações. A instalação `npm ci` instalou 486 pacotes, não alterou o lockfile e reportou zero vulnerabilidades; os scripts opcionais de `esbuild` e `msw` foram bloqueados pela política local de instalação, sem impedir as verificações.
 
-| Verificação | Baseline | Após a reorganização |
-| --- | --- | --- |
-| `npm run check:full` | Passou; 466 testes em 72 arquivos; 38 E2E locais e 7 casos reais ignorados | Passou; 466 testes em 72 arquivos; 38 E2E locais e 7 casos reais ignorados |
-| Statements / branches / functions / lines | 93,53% / 91,10% / 94,78% / 96,19% | 93,61% / 91,15% / 94,84% / 96,29% |
-| Build seguro `0/0` | 178,42 kB principal (56,95 kB gzip), 330 módulos transformados | 177,44 kB principal (56,81 kB gzip), 351 módulos transformados; verificador passou |
-| Bundle / independentes | 6 testes do bundle; 7 verificações do runner e 15 smoke locais | 6 testes do bundle; 7 verificações do runner e 15 smoke locais |
-| `npm audit` / `npm audit --omit=dev` | 0 / 0 vulnerabilidades | 0 / 0 vulnerabilidades |
-| Matriz de flags | Não reexecutada no baseline | `0/0`, `1/0`, `0/1`, `1/1` aprovados; Settings writes mantido em `0`; build seguro `0/0` restaurado |
-| Homologação de API real | 7 cenários ignorados | 7 cenários ignorados; nenhuma chamada real executada |
+| Verificação                               | Baseline                                                                   | Após a reorganização                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `npm run check:full`                      | Passou; 466 testes em 72 arquivos; 38 E2E locais e 7 casos reais ignorados | Passou; 466 testes em 72 arquivos; 38 E2E locais e 7 casos reais ignorados                          |
+| Statements / branches / functions / lines | 93,53% / 91,10% / 94,78% / 96,19%                                          | 93,61% / 91,15% / 94,84% / 96,29%                                                                   |
+| Build seguro `0/0`                        | 178,42 kB principal (56,95 kB gzip), 330 módulos transformados             | 177,44 kB principal (56,81 kB gzip), 351 módulos transformados; verificador passou                  |
+| Bundle / independentes                    | 6 testes do bundle; 7 verificações do runner e 15 smoke locais             | 6 testes do bundle; 7 verificações do runner e 15 smoke locais                                      |
+| `npm audit` / `npm audit --omit=dev`      | 0 / 0 vulnerabilidades                                                     | 0 / 0 vulnerabilidades                                                                              |
+| Matriz de flags                           | Não reexecutada no baseline                                                | `0/0`, `1/0`, `0/1`, `1/1` aprovados; Settings writes mantido em `0`; build seguro `0/0` restaurado |
+| Homologação de API real                   | 7 cenários ignorados                                                       | 7 cenários ignorados; nenhuma chamada real executada                                                |
 
 A primeira execução final da cobertura identificou um ramo de descrição inválida sem exercício no teste já existente do payload de atualização. Uma asserção foi acrescentada a esse teste, sem aumentar a contagem, e o `check:full` completo passou na repetição. Os thresholds não foram reduzidos.
 

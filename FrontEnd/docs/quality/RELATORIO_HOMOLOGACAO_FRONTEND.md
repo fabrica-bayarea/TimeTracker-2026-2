@@ -1,5 +1,16 @@
 # Relatório de homologação do Frontend — TimeTracker 2026.2
 
+## Reorganização estrutural — 10/12/2026
+
+Base: branch `main`, commit `8174d47061fce04fc3305d4a73ecb53c2c240bfa`, checkout limpo. A reorganização de módulos ficou restrita a `FrontEnd/` e preservou comportamento, contratos, endpoints, flags e barreiras de segurança. O estado de código observado no fechamento está em `059e2b59f81418820f0d0ca2b697d11d964b7358`; esta atualização de documentação segue no worktree.
+
+- `npm ci` passou, sem alteração do lockfile. A política local avisou que scripts de instalação de esbuild/MSW não foram aprovados; build e testes passaram.
+- `npm run check:full` passou antes e depois: 466 testes em 72 arquivos; cobertura final de 93,61% statements, 91,15% branches, 94,84% functions e 96,29% lines; 38 testes E2E locais passaram e 7 cenários reais foram ignorados.
+- Bundle principal: 177,44 kB (56,81 kB gzip). Os quatro pares de flags de Analytics/Attendance passaram; build seguro `0/0` restaurado e `VITE_ENABLE_SETTINGS_WRITES=0`.
+- `npm audit` e `npm audit --omit=dev`: zero vulnerabilidades. Nenhuma API real foi chamada.
+
+Veja [Alterações](../management/ALTERACOES.md), [Arquitetura](../architecture/ARQUITETURA.md) e [Testes](TESTES.md) para o mapa de arquivos e as evidências detalhadas.
+
 **Rodada de código funcional anterior (histórica):** 10/12/2026. **Branch/commit auditado:** `main` / `fe0eac8df88dbf1bf3f268ba91cce0bebea8de8e`. **Pacote:** `timetracker-dashboard@1.1.0`. Checkout limpo no início; commit não criado. A consolidação documental atual usa a base `5aa0947e8bc580e0c8c5158f0704edba9b2469dd` e não substitui esse registro.
 
 ## Consolidação documental — 10/12/2026
