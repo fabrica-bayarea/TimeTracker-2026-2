@@ -28,7 +28,7 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('heading', { name: 'Código de associação' })).not.toBeInTheDocument();
   });
 
-  it('mostra os indicadores preparados e a dependência real de dados por Task', () => {
+  it('mostra os indicadores e identifica as integrações ainda desativadas no ambiente', async () => {
     useDashboardData.mockReturnValue({ data: fullData, loading: false, refresh: vi.fn() });
     render(<DashboardPage manager={{ id: 'manager-1' }} />);
 
@@ -38,12 +38,61 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Linha do tempo da Task' })).toBeInTheDocument();
     expect(
-      screen.getByText(/API não fornece uma consulta real de duração por Task/),
+      screen.getByText(/resumo por Task não está habilitado neste ambiente/),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/API não fornece classificação de tempo produtivo/),
     ).toBeInTheDocument();
     expect(screen.getByText(/API não fornece consulta cronológica/)).toBeInTheDocument();
+    await screen.findByText(/Lista de Tasks indisponivel/);
+  });
+
+  it('preserves a Task filter through catalog failure and recovery, then clears a removed Task', async () => {
+    const task = {
+      id: '6e7b94da-5651-46a0-bf28-fcb8f4f14c04',
+      title: 'Relatório mensal',
+    };
+    const devApi = {
+      tasks: vi
+        .fn()
+        .mockResolvedValueOnce([task])
+        .mockRejectedValueOnce(new Error('catálogo offline'))
+        .mockResolvedValueOnce([task])
+        .mockResolvedValueOnce([]),
+      taskSummary: vi.fn(async (date) => ({ date, timezone: 'America/Sao_Paulo', tasks: [] })),
+    };
+    useDashboardData.mockReturnValue({
+      data: fullData,
+      loading: false,
+      refreshing: false,
+      error: null,
+      updatedAt: null,
+      refresh: vi.fn(),
+    });
+    render(<DashboardPage devApi={devApi} />);
+
+    const filter = screen.getByLabelText(/Task \(resumo por Task\)/);
+    await waitFor(() => expect(filter).toBeEnabled());
+    expect(screen.getByText(/resumo simulado por Task/)).toBeInTheDocument();
+    fireEvent.change(filter, { target: { value: task.id } });
+    expect(filter).toHaveValue(task.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(filter).toBeDisabled());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Task selecionada (mantida)' }),
+      ).toBeInTheDocument(),
+    );
+    expect(filter).toHaveValue(task.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(filter).toBeEnabled());
+    expect(filter).toHaveValue(task.id);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(filter).toHaveValue(''));
+    expect(screen.getByText(/A Task selecionada não está mais disponível/)).toBeInTheDocument();
   });
 
   it('exibe o estado pendente do código para o gestor autenticado sem afetar os indicadores', async () => {
@@ -162,6 +211,34 @@ describe('DashboardPage', () => {
     render(<DashboardPage dark={false} toggleTheme={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'ana' } });
     expect(useDashboardData.mock.calls.at(-1)[1]).toBe('ana');
+  });
+
+  it('limpa um colaborador removido após atualização bem-sucedida do catálogo', async () => {
+    useDashboardData.mockReturnValue({
+      data: fullData,
+      loading: false,
+      refreshing: false,
+      refresh: vi.fn(),
+    });
+    const { rerender } = render(<DashboardPage dark={false} toggleTheme={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Usuário'), { target: { value: 'ana' } });
+
+    useDashboardData.mockReturnValue({
+      data: {
+        ...fullData,
+        users: [],
+        availability: { ...fullData.availability, usersFresh: true },
+      },
+      loading: false,
+      refreshing: false,
+      refresh: vi.fn(),
+    });
+    rerender(<DashboardPage dark={false} toggleTheme={vi.fn()} />);
+
+    expect(
+      await screen.findByText(/O colaborador selecionado não está mais disponível/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Usuário')).toHaveValue('');
   });
 
   it('combina usuário e aplicativo na última atividade sem alterar os indicadores por aplicativo', () => {

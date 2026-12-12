@@ -1,13 +1,21 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './app/App';
-import { ErrorBoundary } from './app/ErrorBoundary';
+import { ErrorBoundary } from './app/errors/ErrorBoundary';
 import './app/styles/index.css';
+import { resolveBusinessTimezone } from './shared/lib/date';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const mocksEnabled = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true';
 
 async function startApplication() {
+  try {
+    resolveBusinessTimezone();
+  } catch (cause) {
+    const error = new Error(cause.message);
+    error.name = 'BusinessTimezoneConfigError';
+    throw error;
+  }
   let devApi = null;
 
   if (mocksEnabled) {
@@ -17,12 +25,16 @@ async function startApplication() {
     ]);
     await startDevMocks();
     devApi = mockApi;
-  } else if (import.meta.env.DEV) {
+  } else {
     try {
       const { cleanupMockServiceWorkers } = await import('./dev-mocks/cleanup.js');
       if (!(await cleanupMockServiceWorkers())) return;
-    } catch (error) {
-      console.warn('[TimeTracker] Could not clean up an old mock Service Worker.', error);
+    } catch {
+      const error = new Error(
+        'Não foi possível remover o Service Worker demonstrativo com segurança.',
+      );
+      error.name = 'MockWorkerCleanupError';
+      throw error;
     }
   }
 
@@ -42,9 +54,13 @@ function renderStartupError(error) {
     <main className="mx-auto max-w-2xl p-8" role="alert">
       <h1 className="text-2xl font-bold">Falha ao iniciar a aplicação</h1>
       <p className="mt-3">
-        {mocksEnabled
-          ? 'Os mocks foram solicitados, mas não iniciaram. Dados reais não serão usados.'
-          : 'Não foi possível iniciar o TimeTracker. Atualize a página.'}
+        {error?.name === 'BusinessTimezoneConfigError'
+          ? `${error.message} Nenhuma consulta à API foi iniciada.`
+          : mocksEnabled
+            ? 'Os mocks foram solicitados, mas não iniciaram. Dados reais não serão usados.'
+            : error?.name === 'MockWorkerCleanupError'
+              ? `${error.message} Nenhuma consulta à API foi iniciada.`
+              : 'Não foi possível iniciar o TimeTracker. Atualize a página.'}
       </p>
       {mocksEnabled && (
         <p className="mt-2">Verifique o Service Worker e a configuração VITE_USE_MOCKS.</p>

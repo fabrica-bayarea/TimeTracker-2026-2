@@ -12,7 +12,14 @@ const manager = {
 };
 
 function SessionControls() {
-  const { status, manager: currentManager, login, logout, retrySession } = useManagerSession();
+  const {
+    status,
+    manager: currentManager,
+    login,
+    register,
+    logout,
+    retrySession,
+  } = useManagerSession();
   return (
     <>
       <p role="status">{status}</p>
@@ -24,6 +31,14 @@ function SessionControls() {
         }
       >
         Entrar
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void register({ email: 'gestor@empresa.com', password: 'senha' }).catch(() => {})
+        }
+      >
+        Cadastrar
       </button>
       <button type="button" onClick={logout}>
         Sair
@@ -201,5 +216,33 @@ it('cancels a pending login when the manager logs out', async () => {
   resolveLogin({ access_token: token, token_type: 'bearer', expires_in: 3600 });
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('anonymous'));
   expect(client.getCurrentManager).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(MANAGER_ACCESS_TOKEN_KEY)).toBeNull();
+});
+
+it('cancels a pending registration when the manager logs out', async () => {
+  let resolveRegistration;
+  const client = {
+    registerManager: vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveRegistration = resolve;
+        }),
+    ),
+  };
+  render(
+    <ManagerSessionProvider client={client}>
+      <SessionControls />
+    </ManagerSessionProvider>,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }));
+  await waitFor(() => expect(client.registerManager).toHaveBeenCalledOnce());
+  const signal = client.registerManager.mock.calls[0][1];
+  fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+  expect(signal).toBeInstanceOf(AbortSignal);
+  expect(signal.aborted).toBe(true);
+
+  resolveRegistration(manager);
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('anonymous'));
   expect(sessionStorage.getItem(MANAGER_ACCESS_TOKEN_KEY)).toBeNull();
 });

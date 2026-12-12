@@ -6,6 +6,7 @@ import { CollaboratorCard } from './CollaboratorCard';
 export function CollaboratorsTable({
   people,
   realtimeAvailable,
+  realtimeFresh = true,
   processOptions = [],
   lastReadObservedAt = null,
   now,
@@ -18,6 +19,7 @@ export function CollaboratorsTable({
             key={person.username}
             person={person}
             realtimeAvailable={realtimeAvailable}
+            realtimeFresh={realtimeFresh}
             processOptions={processOptions}
             lastReadObservedAt={lastReadObservedAt}
             now={now}
@@ -52,7 +54,11 @@ export function CollaboratorsTable({
                 <td>{person.full_name || '—'}</td>
                 <td>{person.department || '—'}</td>
                 <td>
-                  <ActivityStatusBadge person={person} available={realtimeAvailable} />
+                  <ActivityStatusBadge
+                    person={person}
+                    available={realtimeAvailable}
+                    stale={realtimeAvailable && !realtimeFresh}
+                  />
                 </td>
                 <td>{formatProcessOption(person.realtime?.process_name, processOptions) || '—'}</td>
                 <td>

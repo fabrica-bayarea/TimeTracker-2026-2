@@ -1,7 +1,7 @@
 import { isIsoDate } from '../lib/date';
 import { validUuid } from './validators';
 
-/** Candidate routes from #140/#157; do not activate without Backend verification. */
+/** Query paths for the authenticated analytics routes introduced for #140/#157. */
 export function analyticsPath(kind, date, username = '', taskId = '') {
   if (!['attendance', 'tasks-summary'].includes(kind)) throw new Error('Consulta inválida');
   if (!isIsoDate(date)) throw new Error('Selecione uma data válida');

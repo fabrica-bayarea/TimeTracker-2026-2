@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPage } from './SettingsPage';
 import { api } from '../../../shared/api/api';
 import { canLeaveRoute } from '../../../shared/lib/routeLeaveGuard';
@@ -8,10 +8,23 @@ vi.mock('../../../shared/api/api', () => ({ api: { settings: vi.fn(), saveSettin
 const settings = { capture_interval_seconds: 10, idle_timeout_seconds: 300 };
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv('VITE_ENABLE_SETTINGS_WRITES', '1');
   api.settings.mockResolvedValue(settings);
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe('SettingsPage', () => {
+  it('mantém a configuração em somente leitura sem opt-in explícito', async () => {
+    vi.stubEnv('VITE_ENABLE_SETTINGS_WRITES', '0');
+    render(<SettingsPage />);
+    await screen.findByText(/Somente leitura/);
+
+    expect(screen.getByLabelText('Intervalo de captura (segundos)')).toBeDisabled();
+    expect(screen.getByLabelText('Limite de inatividade (segundos)')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Salvar configurações' })).toBeDisabled();
+    expect(api.saveSettings).not.toHaveBeenCalled();
+  });
+
   it('indica alterações pendentes e permite restaurar sem enviar PUT', async () => {
     render(<SettingsPage />);
     const save = await screen.findByRole('button', { name: 'Salvar configurações' });

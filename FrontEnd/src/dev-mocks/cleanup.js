@@ -18,7 +18,12 @@ export async function cleanupMockServiceWorkers() {
   const controller = navigator.serviceWorker.controller;
   const controlledByMocks = controller && isMockWorker(controller.scriptURL, workerURL);
 
-  await Promise.all(mockRegistrations.map((registration) => registration.unregister()));
+  const unregistered = await Promise.all(
+    mockRegistrations.map((registration) => registration.unregister()),
+  );
+  if (unregistered.some((result) => result !== true)) {
+    throw new Error('The mock Service Worker could not be unregistered.');
+  }
 
   if (!controlledByMocks) {
     sessionStorage.removeItem(RELOAD_MARKER);

@@ -21,7 +21,11 @@ export function TaskList({
   const taskSelected = tasks.find((task) => task.id === selectedTaskId);
 
   async function confirmDelete(task) {
-    if (!window.confirm(`Excluir a Task “${task.title}”? Esta ação não pode ser desfeita.`)) {
+    if (
+      !window.confirm(
+        `Excluir a Task “${task.title}”? Seus vínculos serão removidos. Os registros históricos serão preservados e o tempo poderá aparecer em Atividades gerais.`,
+      )
+    ) {
       return;
     }
     if (await onDeleteTask(task)) {

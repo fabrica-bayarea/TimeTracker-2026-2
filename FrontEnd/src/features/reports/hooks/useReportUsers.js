@@ -10,7 +10,7 @@ export function useReportUsers() {
   const usersSequence = useRef(0);
 
   const loadUsers = useCallback(async () => {
-    activeUsers.current?.abort();
+    if (activeUsers.current && !activeUsers.current.signal.aborted) return;
     const controller = new AbortController();
     activeUsers.current = controller;
     const current = ++usersSequence.current;
@@ -26,7 +26,10 @@ export function useReportUsers() {
         setUsersError(getApiErrorMessage(cause));
       }
     } finally {
-      if (isCurrent()) setLoadingUsers(false);
+      if (isCurrent()) {
+        setLoadingUsers(false);
+        if (activeUsers.current === controller) activeUsers.current = null;
+      }
     }
   }, []);
 

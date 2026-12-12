@@ -42,6 +42,26 @@ describe('ReportsPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('preserva o filtro durante falha e limpa usuário removido após atualização válida', async () => {
+    api.users
+      .mockResolvedValueOnce([{ username: 'ana' }])
+      .mockRejectedValueOnce(new Error('offline'));
+    render(<ReportsPage />);
+    await waitFor(() => expect(screen.getByRole('combobox')).toBeEnabled());
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'ana' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar lista de usuários' }));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('combobox')).toHaveValue('ana');
+
+    api.users.mockResolvedValueOnce([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(
+      await screen.findByText(/O colaborador selecionado não está mais disponível/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveValue('');
+  });
+
   it('impede exportações duplicadas no mesmo evento, bloqueia filtros e anuncia download', async () => {
     let finish;
     api.users.mockResolvedValue([{ username: 'ana' }]);
@@ -88,7 +108,7 @@ describe('ReportsPage', () => {
     expect(screen.queryByText(/Download de/)).not.toBeInTheDocument();
   });
 
-  it('mantém os usuários da consulta mais recente se a anterior responder depois', async () => {
+  it('não cancela consulta lenta nem inicia atualização duplicada', async () => {
     const pending = [];
     api.users.mockRejectedValueOnce(new Error('offline')).mockImplementation(
       () =>
@@ -102,12 +122,9 @@ describe('ReportsPage', () => {
       retry.click();
       retry.click();
     });
-    expect(pending).toHaveLength(2);
-    expect(api.users.mock.calls[1][0].aborted).toBe(true);
-    await act(async () => pending[1]([{ username: 'nova' }]));
+    expect(pending).toHaveLength(1);
+    expect(api.users.mock.calls[1][0].aborted).toBe(false);
+    await act(async () => pending[0]([{ username: 'nova' }]));
     expect(screen.getByRole('combobox')).toHaveTextContent('nova');
-    await act(async () => pending[0]([{ username: 'antiga' }]));
-    expect(screen.getByRole('combobox')).toHaveTextContent('nova');
-    expect(screen.getByRole('combobox')).not.toHaveTextContent('antiga');
   });
 });

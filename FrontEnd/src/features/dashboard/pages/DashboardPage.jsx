@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useDashboardData } from '../hooks/useDashboardData';
 import { DashboardFilters } from '../components/DashboardFilters';
-import { DashboardMetrics } from '../components/DashboardMetrics';
+import { DashboardMetrics } from '../components/overview/DashboardMetrics';
 import { LastActivityTable } from '../components/LastActivityTable';
-import { CategorySummary } from '../components/CategorySummary';
-import { DashboardStatusNotice } from '../components/DashboardStatusNotice';
+import { CategorySummary } from '../components/overview/CategorySummary';
+import { DashboardStatusNotice } from '../components/overview/DashboardStatusNotice';
 import { ErrorNotice } from '../../../shared/components/AsyncFeedback';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { todayIso } from '../../../shared/lib/date';
@@ -16,11 +16,13 @@ import {
   getRealtimeProcessOptions,
 } from '../../../shared/lib/processFilter';
 import { useTaskAnalytics } from '../hooks/useTaskAnalytics';
-import { TaskSummaryCard } from '../components/TaskSummaryCard';
-import { TaskProductivityCard } from '../components/TaskProductivityCard';
-import { TaskActivityTimeline } from '../components/TaskActivityTimeline';
+import { TaskSummaryCard } from '../components/analytics/TaskSummaryCard';
+import { TaskProductivityCard } from '../components/analytics/TaskProductivityCard';
+import { TaskActivityTimeline } from '../components/analytics/TaskActivityTimeline';
 import { AssociationCodeCard } from '../components/AssociationCodeCard';
 import { useAssociationCode } from '../hooks/useAssociationCode';
+
+const EMPTY_USERS = [];
 
 export function DashboardPage({
   dark,
@@ -33,6 +35,7 @@ export function DashboardPage({
   const [username, setUsername] = useState('');
   const [selectedProcess, setSelectedProcess] = useState('');
   const [taskId, setTaskId] = useState('');
+  const [filterNotice, setFilterNotice] = useState('');
   const [attendanceRefreshVersion, setAttendanceRefreshVersion] = useState(0);
   const scopeKey = manager?.id || '';
   const analyticsEnabled = Boolean(scopeKey && import.meta.env.VITE_ENABLE_TASK_ANALYTICS === '1');
@@ -56,12 +59,19 @@ export function DashboardPage({
       !taskAnalytics.tasks.some((task) => task.id === taskId)
     ) {
       setTaskId('');
+      setFilterNotice('A Task selecionada não está mais disponível; o filtro foi limpo.');
     }
   }, [taskAnalytics.tasks, taskAnalytics.tasksAvailable, taskId]);
   const availability = data?.availability || {};
-  const users = data?.users || [];
+  const users = data?.users ?? EMPTY_USERS;
+  useEffect(() => {
+    if (username && availability.usersFresh && !users?.some((user) => user.username === username)) {
+      setUsername('');
+      setFilterNotice('O colaborador selecionado não está mais disponível; o filtro foi limpo.');
+    }
+  }, [availability.usersFresh, username, users]);
   const teamMembers =
-    availability.users && availability.realtime ? deriveTeam(users, data.realtime) : [];
+    availability.users && availability.realtime ? deriveTeam(users || [], data.realtime) : [];
   const filteredTeam = filterRealtimePeople(teamMembers, username);
   const processOptions = getRealtimeProcessOptions(teamMembers);
   const filteredActivity = filterPeopleByProcess(filteredTeam, selectedProcess);
@@ -105,19 +115,31 @@ export function DashboardPage({
         date={date}
         onDateChange={setDate}
         username={username}
-        onUsernameChange={setUsername}
+        onUsernameChange={(value) => {
+          setUsername(value);
+          setFilterNotice('');
+        }}
         users={users}
         usersAvailable={availability.users}
         tasks={taskAnalytics.tasks}
-        analyticsEnabled={analyticsEnabled}
         tasksAvailable={taskAnalytics.tasksAvailable}
+        summaryAvailable={taskAnalytics.summaryAvailable}
+        summaryMode={taskAnalytics.summaryMode}
         tasksLoading={taskAnalytics.tasksLoading}
         tasksError={taskAnalytics.tasksError}
         taskId={taskId}
-        onTaskChange={setTaskId}
+        onTaskChange={(value) => {
+          setTaskId(value);
+          setFilterNotice('');
+        }}
         updatedAt={updatedAt}
         refreshing={refreshing}
       />
+      {filterNotice && (
+        <p className="mb-4 text-sm muted" role="status">
+          {filterNotice}
+        </p>
+      )}
       {error && (
         <ErrorNotice className="mb-5" onRetry={refresh}>
           {error}

@@ -242,6 +242,36 @@ test('filtra e atualiza a lista de atividade dos colaboradores', async ({ page }
   await expect(page.getByRole('button', { name: 'Atualizar' })).toBeEnabled();
 });
 
+test('identifica o fuso local da consulta quando o navegador difere do fuso de negócio', async ({
+  browser,
+}) => {
+  const businessTimezone = process.env.VITE_BUSINESS_TIMEZONE || 'America/Sao_Paulo';
+  const browserTimezone = businessTimezone === 'UTC' ? 'Pacific/Auckland' : 'UTC';
+  const context = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5173',
+    timezoneId: browserTimezone,
+  });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(({ key, token }) => sessionStorage.setItem(key, token), {
+      key: 'timetracker.manager.access-token',
+      token: managerToken,
+    });
+    await mockApi(page);
+    await page.goto('/#/colaboradores');
+    const queryStatus = page.getByRole('status', { name: 'Atualização da consulta' });
+    await expect(queryStatus).toContainText(`horário local da consulta: ${browserTimezone}`);
+    await expect(queryStatus).toContainText('Última resposta realtime válida recebida');
+
+    await page.goto('/#/painel');
+    await expect(
+      page.getByText(`horário local da consulta: ${browserTimezone}`, { exact: false }),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test('mostra falha da API e recupera a lista ao tentar novamente', async ({ page }) => {
   let attempts = 0;
   await page.route('http://localhost:8000/users/', async (route) => {
@@ -418,8 +448,10 @@ for (const [width, height] of [
   [360, 800],
   [375, 667],
   [390, 844],
+  [640, 800],
   [768, 1024],
   [1024, 768],
+  [1280, 800],
   [1366, 768],
   [1920, 1080],
 ]) {

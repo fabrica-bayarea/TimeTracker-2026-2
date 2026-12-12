@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { api } from '../api/api';
 import { validJwtAccessToken } from '../api/validators';
+import { allowRouteLeaveTo } from '../lib/routeLeaveGuard';
 import {
   AUTH_REQUIRED_EVENT,
   clearManagerAccessToken,
@@ -26,6 +27,14 @@ function canceledAuthOperation() {
   return Object.assign(new Error('Autenticação cancelada.'), { type: 'canceled' });
 }
 
+function linkAbortSignal(controller, signal) {
+  if (!signal) return () => {};
+  const abort = () => controller.abort(signal.reason);
+  if (signal.aborted) abort();
+  else signal.addEventListener('abort', abort, { once: true });
+  return () => signal.removeEventListener('abort', abort);
+}
+
 export function ManagerSessionProvider({ children, client = api }) {
   const [session, setSession] = useState(() => ({
     status: readManagerAccessToken() ? 'checking' : 'anonymous',
@@ -34,6 +43,8 @@ export function ManagerSessionProvider({ children, client = api }) {
   }));
   const activeRequest = useRef(null);
   const requestSequence = useRef(0);
+  const activeRegistration = useRef(null);
+  const registrationSequence = useRef(0);
 
   const cancelActiveRequest = useCallback(() => {
     requestSequence.current += 1;
@@ -41,14 +52,24 @@ export function ManagerSessionProvider({ children, client = api }) {
     activeRequest.current = null;
   }, []);
 
+  const cancelRegistration = useCallback(() => {
+    registrationSequence.current += 1;
+    activeRegistration.current?.abort();
+    activeRegistration.current = null;
+  }, []);
+
   const discardSession = useCallback(
     (redirect = false) => {
       cancelActiveRequest();
+      cancelRegistration();
       clearManagerAccessToken();
       setSession({ status: 'anonymous', manager: null, error: null });
-      if (redirect && window.location.hash !== '#/login') window.location.hash = '#/login';
+      if (redirect && window.location.hash !== '#/login') {
+        allowRouteLeaveTo('login');
+        window.location.hash = '#/login';
+      }
     },
-    [cancelActiveRequest],
+    [cancelActiveRequest, cancelRegistration],
   );
 
   const validateSession = useCallback(
@@ -78,6 +99,24 @@ export function ManagerSessionProvider({ children, client = api }) {
     [client, discardSession],
   );
 
+  const resumeStoredSession = useCallback(() => {
+    const token = readManagerAccessToken();
+    if (!token) {
+      setSession({ status: 'anonymous', manager: null, error: null });
+      return;
+    }
+
+    const controller = new AbortController();
+    const sequence = ++requestSequence.current;
+    activeRequest.current = controller;
+    setSession({ status: 'checking', manager: null, error: null });
+    void validateSession(token, controller.signal, sequence)
+      .catch(() => {})
+      .finally(() => {
+        if (activeRequest.current === controller) activeRequest.current = null;
+      });
+  }, [validateSession]);
+
   useEffect(() => {
     const onAuthenticationRequired = () => discardSession(true);
     window.addEventListener(AUTH_REQUIRED_EVENT, onAuthenticationRequired);
@@ -105,9 +144,11 @@ export function ManagerSessionProvider({ children, client = api }) {
   }, [validateSession]);
 
   const login = useCallback(
-    async (credentials) => {
+    async (credentials, externalSignal) => {
+      cancelRegistration();
       activeRequest.current?.abort();
       const controller = new AbortController();
+      const unlinkAbortSignal = linkAbortSignal(controller, externalSignal);
       const sequence = ++requestSequence.current;
       activeRequest.current = controller;
       try {
@@ -137,13 +178,43 @@ export function ManagerSessionProvider({ children, client = api }) {
         }
         throw error;
       } finally {
-        if (activeRequest.current === controller) activeRequest.current = null;
+        unlinkAbortSignal();
+        if (activeRequest.current === controller) {
+          activeRequest.current = null;
+          if (controller.signal.aborted && sequence === requestSequence.current) {
+            resumeStoredSession();
+          }
+        }
+      }
+    },
+    [cancelRegistration, client, resumeStoredSession],
+  );
+
+  const register = useCallback(
+    async (credentials, externalSignal) => {
+      activeRegistration.current?.abort();
+      const controller = new AbortController();
+      const unlinkAbortSignal = linkAbortSignal(controller, externalSignal);
+      const sequence = ++registrationSequence.current;
+      activeRegistration.current = controller;
+      try {
+        const result = await client.registerManager(credentials, controller.signal);
+        if (controller.signal.aborted || sequence !== registrationSequence.current) {
+          throw canceledAuthOperation();
+        }
+        return result;
+      } catch (error) {
+        if (controller.signal.aborted || sequence !== registrationSequence.current) {
+          throw canceledAuthOperation();
+        }
+        throw error;
+      } finally {
+        unlinkAbortSignal();
+        if (activeRegistration.current === controller) activeRegistration.current = null;
       }
     },
     [client],
   );
-
-  const register = useCallback((credentials) => client.registerManager(credentials), [client]);
 
   const retrySession = useCallback(async () => {
     const token = readManagerAccessToken();

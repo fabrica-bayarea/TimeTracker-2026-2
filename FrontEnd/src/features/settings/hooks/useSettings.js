@@ -12,6 +12,7 @@ function toEditableSettings(value) {
 }
 
 export function useSettings() {
+  const editable = import.meta.env.VITE_ENABLE_SETTINGS_WRITES === '1';
   const [form, setForm] = useState(null);
   const [savedForm, setSavedForm] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -81,6 +82,11 @@ export function useSettings() {
 
   async function save(event) {
     event.preventDefault();
+    if (!editable) {
+      setError('As configurações estão em somente leitura neste ambiente.');
+      setStatus('ready');
+      return;
+    }
     if (saving.current || !form || !dirty) return;
     const payload = {
       capture_interval_seconds: Number(form.capture_interval_seconds),
@@ -111,5 +117,5 @@ export function useSettings() {
     }
   }
 
-  return { form, status, error, dirty, load, updateField, restore, save };
+  return { form, status, error, dirty, editable, load, updateField, restore, save };
 }

@@ -15,6 +15,9 @@
   "include": [
     "src/shared/api/contracts.js",
     "src/shared/api/validators.js",
+    "src/shared/api/validators/**/*.js",
+    "src/shared/api/core/**/*.js",
+    "src/shared/api/services/**/*.js",
     "src/shared/api/api.js"
   ]
 }

@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { canLeaveRoute, registerRouteLeaveGuard } from './routeLeaveGuard';
+import {
+  allowRouteLeaveTo,
+  canLeaveRoute,
+  canLeaveRouteTo,
+  registerRouteLeaveGuard,
+} from './routeLeaveGuard';
 
 let cleanup;
 afterEach(() => cleanup?.());
@@ -21,4 +26,14 @@ it('mantém o guarda mais recente ao remover um registro antigo', () => {
   expect(canLeaveRoute()).toBe(true);
   cleanup();
   expect(canLeaveRoute()).toBe(true);
+});
+
+it('permite invalidar a sessão sem aprovar outros destinos protegidos pelo rascunho', () => {
+  cleanup = registerRouteLeaveGuard(() => false);
+  allowRouteLeaveTo('login');
+
+  expect(canLeaveRouteTo('login')).toBe(true);
+  expect(canLeaveRouteTo('login')).toBe(false);
+  expect(canLeaveRouteTo('painel')).toBe(false);
+  cleanup();
 });

@@ -6,6 +6,7 @@ const ACCESS_TOKEN = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJtYW5hZ2VyIn0.${'A'.repeat(
 
 beforeEach(() => {
   sessionStorage.setItem(MANAGER_ACCESS_TOKEN_KEY, ACCESS_TOKEN);
+  vi.stubEnv('VITE_ENABLE_SETTINGS_WRITES', '1');
 });
 
 afterEach(() => {
@@ -44,6 +45,20 @@ describe('mensagens HTTP seguras', () => {
 });
 
 describe('cliente da API', () => {
+  it('bloqueia PUT de configuração sem opt-in antes da rede', async () => {
+    vi.stubEnv('VITE_ENABLE_SETTINGS_WRITES', '0');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      api.saveSettings({ capture_interval_seconds: 10, idle_timeout_seconds: 300 }),
+    ).rejects.toMatchObject({
+      type: 'client',
+      message: expect.stringContaining('somente leitura'),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('usa localhost como padrão apenas no desenvolvimento', () => {
     expect(resolveApiBaseUrl(undefined, true, 'http://localhost:8000')).toBe(
       'http://localhost:8000',
@@ -345,6 +360,30 @@ describe('cliente da API', () => {
     window.removeEventListener('timetracker:auth-required', onUnauthorized);
   });
 
+  it('ignores a delayed 401 from a previous session after a new token is stored', async () => {
+    const nextToken = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJuZXcifQ.${'B'.repeat(43)}`;
+    let rejectResponse;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          rejectResponse = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const onUnauthorized = vi.fn();
+    window.addEventListener('timetracker:auth-required', onUnauthorized);
+
+    const pending = api.users().catch((error) => error);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    sessionStorage.setItem(MANAGER_ACCESS_TOKEN_KEY, nextToken);
+    rejectResponse({ ok: false, status: 401, json: async () => ({}) });
+
+    await expect(pending).resolves.toMatchObject({ status: 401 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(MANAGER_ACCESS_TOKEN_KEY)).toBe(nextToken);
+    window.removeEventListener('timetracker:auth-required', onUnauthorized);
+  });
+
   it('preserves duplicate-email status without exposing server-provided auth details', async () => {
     const json = vi.fn(async () => ({ detail: 'E-mail gestor@empresa.com já cadastrado' }));
     vi.stubGlobal(
@@ -413,6 +452,36 @@ describe('cliente da API', () => {
     expect(failure.message).not.toContain(token);
     expect(failure.cause).toBeUndefined();
     expect(json).not.toHaveBeenCalled();
+  });
+
+  it('does not write authentication credentials, tokens, or server details to console logs', async () => {
+    const password = 'SenhaSegura123!';
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warningLog = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const infoLog = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const outputLog = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const debugLog = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ detail: `Rejected ${password} ${ACCESS_TOKEN}` }),
+      })),
+    );
+
+    const failure = await api
+      .loginManager({ email: 'gestor@empresa.com', password })
+      .catch((error) => error);
+
+    expect(failure.message).not.toContain(password);
+    expect(failure.message).not.toContain(ACCESS_TOKEN);
+    expect(failure.detail).toBeNull();
+    expect(errorLog).not.toHaveBeenCalled();
+    expect(warningLog).not.toHaveBeenCalled();
+    expect(infoLog).not.toHaveBeenCalled();
+    expect(outputLog).not.toHaveBeenCalled();
+    expect(debugLog).not.toHaveBeenCalled();
   });
 
   it('rejects invalid token responses without reproducing the token', async () => {

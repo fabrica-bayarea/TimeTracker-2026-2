@@ -20,6 +20,8 @@ import {
   validTaskTitle,
   validTaskUpdatePayload,
   validTaskCollaborators,
+  canAssignAnotherCollaborator,
+  TASK_COLLABORATOR_MAX,
   validUuid,
   validTasks,
   validUsers,
@@ -192,6 +194,10 @@ describe('contratos da API', () => {
 
   it('valida criação e PUT parcial de Task sem exigir colaboradores', () => {
     const collaboratorId = 'd94a4d6c-8542-4c3e-889b-89db302ef4cc';
+    const assignedIds = Array.from(
+      { length: 500 },
+      (_, index) => `123e4567-e89b-42d3-a456-${String(index).padStart(12, '0')}`,
+    );
     expect(validTaskCreatePayload({ title: '  Planejar  ', description: null })).toBe(true);
     expect(validTaskCreatePayload({ title: 'Planejar', collaborator_ids: [] })).toBe(true);
     expect(validTaskCreatePayload({ title: 'Planejar', collaborator_ids: [collaboratorId] })).toBe(
@@ -201,11 +207,24 @@ describe('contratos da API', () => {
     expect(validTaskCreatePayload({ title: 'x'.repeat(201) })).toBe(false);
     expect(validTaskCreatePayload({ title: 'T', description: 'x'.repeat(5001) })).toBe(false);
     expect(validTaskCreatePayload({ title: 'T', collaborator_ids: ['bad-id'] })).toBe(false);
+    expect(validTaskCreatePayload({ title: 'T', collaborator_ids: assignedIds })).toBe(true);
+    expect(
+      validTaskCreatePayload({ title: 'T', collaborator_ids: [...assignedIds, collaboratorId] }),
+    ).toBe(false);
+    expect(validTaskUpdatePayload({ collaborator_ids: assignedIds })).toBe(true);
+    expect(validTaskUpdatePayload({ collaborator_ids: [...assignedIds, collaboratorId] })).toBe(
+      false,
+    );
     expect(validTaskUpdatePayload({ title: 'Novo título' })).toBe(true);
     expect(validTaskUpdatePayload({ description: null })).toBe(true);
+    expect(validTaskUpdatePayload({ description: 'x'.repeat(5001) })).toBe(false);
     expect(validTaskUpdatePayload({ collaborator_ids: [] })).toBe(true);
     expect(validTaskUpdatePayload({})).toBe(false);
     expect(validTaskUpdatePayload({ collaborator_ids: null })).toBe(false);
+    expect(canAssignAnotherCollaborator(0)).toBe(true);
+    expect(canAssignAnotherCollaborator(TASK_COLLABORATOR_MAX - 1)).toBe(true);
+    expect(canAssignAnotherCollaborator(TASK_COLLABORATOR_MAX)).toBe(false);
+    expect(canAssignAnotherCollaborator(TASK_COLLABORATOR_MAX + 1)).toBe(false);
   });
 
   it('valida resumo candidato de horas por Task e atividade geral sem task_id', () => {
@@ -244,7 +263,8 @@ describe('contratos da API', () => {
     expect(
       validTaskSummary({ ...summary, tasks: [{ ...summary.tasks[0], total_seconds: -1 }] }),
     ).toBe(false);
-    expect(validTaskSummary({ ...summary, timezone: 'UTC' })).toBe(false);
+    expect(validTaskSummary({ ...summary, timezone: 'UTC' })).toBe(true);
+    expect(validTaskSummary({ ...summary, timezone: 'Invalid/Timezone' })).toBe(false);
     expect(validTaskSummary(null)).toBe(false);
   });
 
@@ -309,7 +329,7 @@ describe('contratos da API', () => {
     expect(validTaskTimeline(null)).toBe(false);
   });
 
-  it('valida jornada com America/Sao_Paulo, horários nulos ou instantes explícitos', () => {
+  it('valida jornada com fuso IANA, horários nulos ou instantes explícitos', () => {
     const attendance = {
       date: '2026-10-13',
       timezone: 'America/Sao_Paulo',
@@ -343,7 +363,8 @@ describe('contratos da API', () => {
       }),
     ).toBe(false);
     expect(validAttendance({ ...attendance, date: '2026-02-31' })).toBe(false);
-    expect(validAttendance({ ...attendance, timezone: 'UTC' })).toBe(false);
+    expect(validAttendance({ ...attendance, timezone: 'UTC' })).toBe(true);
+    expect(validAttendance({ ...attendance, timezone: 'Invalid/Timezone' })).toBe(false);
     expect(
       validAttendance({ ...attendance, users: [...attendance.users, attendance.users[0]] }),
     ).toBe(false);
@@ -354,6 +375,23 @@ describe('contratos da API', () => {
       }),
     ).toBe(false);
     expect(validAttendance(null)).toBe(false);
+  });
+
+  it('valida datas bissextas e timestamps com offset e microssegundos', () => {
+    const attendance = {
+      date: '2024-02-29',
+      timezone: 'America/New_York',
+      as_of: '2024-03-01T00:30:00.123456+00:00',
+      users: [
+        {
+          username: 'ana',
+          first_activity_at: '2024-02-29T18:00:00.123456-05:00',
+          last_activity_at: '2024-02-29T19:00:00.654321-05:00',
+        },
+      ],
+    };
+    expect(validAttendance(attendance)).toBe(true);
+    expect(validAttendance({ ...attendance, date: '2023-02-29' })).toBe(false);
   });
 
   it('valida horas por Task e conexão do Agent sem confundir is_idle', () => {
