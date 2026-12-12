@@ -1,7 +1,14 @@
 import { resolveBusinessTimezone, isIsoDate } from '../../lib/date';
 import { analyticsPath } from '../analyticsCandidate';
 import { ApiError, request, requestValidated, validateResponse } from '../core/httpClient';
-import { validAttendance, validSummary, validTaskSummary } from '../validators';
+import {
+  validAttendance,
+  validSummary,
+  validTaskProductivity,
+  validTaskSummary,
+  validTaskTimeline,
+  validUuid,
+} from '../validators';
 
 function summaryPath(date, username = '') {
   if (!isIsoDate(date)) {
@@ -12,7 +19,7 @@ function summaryPath(date, username = '') {
   return `/dashboard/summary?${query}`;
 }
 
-/** @type {Pick<import('../contracts').ApiClient, 'summary' | 'attendance' | 'taskSummary'>} */
+/** @type {Pick<import('../contracts').ApiClient, 'summary' | 'attendance' | 'taskSummary' | 'taskProductivity' | 'taskTimeline'>} */
 export const dashboardService = {
   summary: async (date, username = '', signal) =>
     validateResponse(
@@ -62,6 +69,43 @@ export const dashboardService = {
       (taskId && data.tasks.some((task) => task.task_id !== taskId))
     ) {
       throw new ApiError('Resposta de resumo incompatível com os filtros', {
+        type: 'invalid-response',
+      });
+    }
+    return data;
+  },
+  taskProductivity: async (taskId, date, username = '', signal) => {
+    if (!validUuid(taskId)) throw new ApiError('ID de Task inválido', { type: 'client' });
+    if (!isIsoDate(date)) throw new ApiError('Selecione uma data válida', { type: 'client' });
+    const query = new URLSearchParams({ date });
+    if (username) query.set('username', username);
+    const data = await requestValidated(
+      `/dashboard/tasks/${taskId}/productivity?${query}`,
+      validTaskProductivity,
+      { signal, authenticated: true },
+    );
+    if (data.task_id !== taskId) {
+      throw new ApiError('Resposta de produtividade incompatível com a Task selecionada', {
+        type: 'invalid-response',
+      });
+    }
+    return data;
+  },
+  taskTimeline: async (taskId, date, username = '', signal) => {
+    if (!validUuid(taskId)) throw new ApiError('ID de Task inválido', { type: 'client' });
+    if (!isIsoDate(date)) throw new ApiError('Selecione uma data válida', { type: 'client' });
+    const query = new URLSearchParams({ date });
+    if (username) query.set('username', username);
+    const data = await requestValidated(
+      `/dashboard/tasks/${taskId}/timeline?${query}`,
+      validTaskTimeline,
+      { signal, authenticated: true },
+    );
+    if (
+      data.task_id !== taskId ||
+      (username && data.events.some((event) => event.username !== username))
+    ) {
+      throw new ApiError('Resposta da linha do tempo incompatível com os filtros', {
         type: 'invalid-response',
       });
     }

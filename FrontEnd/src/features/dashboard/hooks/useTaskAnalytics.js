@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createTaskAnalyticsSource } from '../services/taskAnalyticsSource';
-import { validTaskSummary } from '../../../shared/api/validators';
+import {
+  validTaskProductivity,
+  validTaskSummary,
+  validTaskTimeline,
+} from '../../../shared/api/validators';
 import { useAutoRefresh } from '../../../shared/hooks/useAutoRefresh';
 
 const emptyTasks = { key: null, tasks: [], loading: true, error: null };
 const emptySummary = { key: null, summary: null, loading: false, error: null };
+const emptyProductivity = { key: null, metrics: null, loading: false, error: null };
+const emptyTimeline = { key: null, data: null, loading: false, error: null };
 export const TASK_CATALOG_REFRESH_INTERVAL_MS = 5 * 60_000;
 
 export function useTaskAnalytics(
@@ -20,12 +26,26 @@ export function useTaskAnalytics(
   );
   const tasksKey = JSON.stringify([scopeKey, enabled, source.mode]);
   const summaryKey = JSON.stringify([tasksKey, date, username, taskId, Boolean(source.summary)]);
+  const productivityKey = JSON.stringify([
+    tasksKey,
+    date,
+    username,
+    taskId,
+    Boolean(source.productivity),
+  ]);
+  const timelineKey = JSON.stringify([tasksKey, date, username, taskId, Boolean(source.timeline)]);
   const [tasksResult, setTasksResult] = useState(emptyTasks);
   const [summaryResult, setSummaryResult] = useState(emptySummary);
+  const [productivityResult, setProductivityResult] = useState(emptyProductivity);
+  const [timelineResult, setTimelineResult] = useState(emptyTimeline);
   const tasksRequest = useRef(null);
   const summaryRequest = useRef(null);
+  const productivityRequest = useRef(null);
+  const timelineRequest = useRef(null);
   const tasksSequence = useRef(0);
   const summarySequence = useRef(0);
+  const productivitySequence = useRef(0);
+  const timelineSequence = useRef(0);
 
   const loadTasks = useCallback(async () => {
     if (tasksRequest.current && !tasksRequest.current.signal.aborted) {
@@ -103,6 +123,89 @@ export function useTaskAnalytics(
     }
   }, [date, enabled, source, summaryKey, taskId, username]);
 
+  const loadProductivity = useCallback(async () => {
+    if (productivityRequest.current && !productivityRequest.current.signal.aborted) {
+      return;
+    }
+    const sequence = ++productivitySequence.current;
+    if (!enabled || !source.productivity || !taskId) {
+      setProductivityResult({ key: productivityKey, metrics: null, loading: false, error: null });
+      return;
+    }
+
+    const controller = new AbortController();
+    productivityRequest.current = controller;
+    setProductivityResult({ key: productivityKey, metrics: null, loading: true, error: null });
+    try {
+      const response = await source.productivity(taskId, date, username, controller.signal);
+      if (!validTaskProductivity(response) || response.task_id !== taskId) {
+        throw new Error(
+          'A resposta de produtividade é inválida ou não corresponde à Task selecionada.',
+        );
+      }
+      if (!controller.signal.aborted && sequence === productivitySequence.current) {
+        setProductivityResult({
+          key: productivityKey,
+          metrics: response,
+          loading: false,
+          error: null,
+        });
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted && sequence === productivitySequence.current) {
+        setProductivityResult({
+          key: productivityKey,
+          metrics: null,
+          loading: false,
+          error: cause?.message || 'Não foi possível carregar a produtividade da Task.',
+        });
+      }
+    } finally {
+      if (productivityRequest.current === controller) productivityRequest.current = null;
+    }
+  }, [date, enabled, productivityKey, source, taskId, username]);
+
+  const loadTimeline = useCallback(async () => {
+    if (timelineRequest.current && !timelineRequest.current.signal.aborted) {
+      return;
+    }
+    const sequence = ++timelineSequence.current;
+    if (!enabled || !source.timeline || !taskId) {
+      setTimelineResult({ key: timelineKey, data: null, loading: false, error: null });
+      return;
+    }
+
+    const controller = new AbortController();
+    timelineRequest.current = controller;
+    setTimelineResult({ key: timelineKey, data: null, loading: true, error: null });
+    try {
+      const response = await source.timeline(taskId, date, username, controller.signal);
+      if (
+        !validTaskTimeline(response) ||
+        response.task_id !== taskId ||
+        (username && response.events.some((event) => event.username !== username))
+      ) {
+        throw new Error(
+          'A resposta da linha do tempo é inválida ou não corresponde aos filtros selecionados.',
+        );
+      }
+      if (!controller.signal.aborted && sequence === timelineSequence.current) {
+        setTimelineResult({ key: timelineKey, data: response, loading: false, error: null });
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted && sequence === timelineSequence.current) {
+        setTimelineResult({
+          key: timelineKey,
+          data: null,
+          loading: false,
+          error: cause?.message || 'Não foi possível carregar a linha do tempo da Task.',
+        });
+      }
+    } finally {
+      if (timelineRequest.current === controller) timelineRequest.current = null;
+    }
+  }, [date, enabled, source, taskId, timelineKey, username]);
+
   useEffect(() => {
     void loadTasks();
     return () => tasksRequest.current?.abort();
@@ -113,13 +216,25 @@ export function useTaskAnalytics(
     return () => summaryRequest.current?.abort();
   }, [loadSummary]);
 
+  useEffect(() => {
+    void loadProductivity();
+    return () => productivityRequest.current?.abort();
+  }, [loadProductivity]);
+
+  useEffect(() => {
+    void loadTimeline();
+    return () => timelineRequest.current?.abort();
+  }, [loadTimeline]);
+
   const refresh = useCallback(
-    () => Promise.all([loadTasks(), loadSummary()]),
-    [loadSummary, loadTasks],
+    () => Promise.all([loadTasks(), loadSummary(), loadProductivity(), loadTimeline()]),
+    [loadProductivity, loadSummary, loadTasks, loadTimeline],
   );
 
   useAutoRefresh(loadTasks, enabled, TASK_CATALOG_REFRESH_INTERVAL_MS);
   useAutoRefresh(loadSummary, enabled && Boolean(source.summary));
+  useAutoRefresh(loadProductivity, enabled && Boolean(source.productivity) && Boolean(taskId));
+  useAutoRefresh(loadTimeline, enabled && Boolean(source.timeline) && Boolean(taskId));
 
   const retry = useCallback(() => {
     void refresh();
@@ -127,6 +242,9 @@ export function useTaskAnalytics(
   const retryTasks = useCallback(() => loadTasks(), [loadTasks]);
   const currentTasks = tasksResult.key === tasksKey ? tasksResult : emptyTasks;
   const currentSummary = summaryResult.key === summaryKey ? summaryResult : emptySummary;
+  const currentProductivity =
+    productivityResult.key === productivityKey ? productivityResult : emptyProductivity;
+  const currentTimeline = timelineResult.key === timelineKey ? timelineResult : emptyTimeline;
 
   return {
     tasks: currentTasks.tasks,
@@ -138,8 +256,18 @@ export function useTaskAnalytics(
     summaryLoading: currentSummary.loading,
     summaryError: currentSummary.error,
     summaryMode: source.mode,
+    productivityAvailable: enabled && Boolean(source.productivity),
+    productivity: currentProductivity.metrics,
+    productivityLoading: currentProductivity.loading,
+    productivityError: currentProductivity.error,
+    timelineAvailable: enabled && Boolean(source.timeline),
+    timeline: currentTimeline.data,
+    timelineLoading: currentTimeline.loading,
+    timelineError: currentTimeline.error,
     retry,
     retryTasks,
     retrySummary: loadSummary,
+    retryProductivity: loadProductivity,
+    retryTimeline: loadTimeline,
   };
 }

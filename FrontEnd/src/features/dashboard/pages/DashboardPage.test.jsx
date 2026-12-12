@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardPage } from './DashboardPage';
 import { useDashboardData } from '../hooks/useDashboardData';
 import { todayIso } from '../../../shared/lib/date';
@@ -19,6 +19,7 @@ const fullData = {
 };
 
 beforeEach(() => vi.clearAllMocks());
+afterEach(() => vi.unstubAllEnvs());
 
 describe('DashboardPage', () => {
   it('não expõe o card de associação sem uma sessão autenticada', () => {
@@ -29,6 +30,8 @@ describe('DashboardPage', () => {
   });
 
   it('mostra os indicadores e identifica as integrações ainda desativadas no ambiente', async () => {
+    vi.stubEnv('VITE_ENABLE_TASK_ANALYTICS', '0');
+    vi.stubEnv('VITE_ENABLE_ATTENDANCE', '0');
     useDashboardData.mockReturnValue({ data: fullData, loading: false, refresh: vi.fn() });
     render(<DashboardPage manager={{ id: 'manager-1' }} />);
 

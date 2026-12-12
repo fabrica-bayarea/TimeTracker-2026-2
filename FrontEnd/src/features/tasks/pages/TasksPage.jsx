@@ -97,13 +97,7 @@ export function TasksPage({ devApi = null, taskClient = api }) {
           Tasks no Backend, não atribuem trabalho real e não iniciam nem controlam o monitoramento
           pelo Agent.
         </IntegrationNotice>
-      ) : service && allowCollaboratorSelection ? (
-        <IntegrationNotice title="Atribuição restrita à equipe do gestor">
-          A lista vem de `GET /users/` com o token do gestor, e o Backend valida cada UUID ao salvar
-          as atribuições. A seleção organiza a Task; não inicia nem controla o monitoramento pelo
-          Agent.
-        </IntegrationNotice>
-      ) : service ? (
+      ) : service && allowCollaboratorSelection ? null : service ? (
         <IntegrationNotice title="Atribuição de colaboradores indisponível">
           Este cliente não oferece uma consulta autenticada da equipe. Para evitar atribuições fora
           do escopo do gestor, a seleção permanece bloqueada; Tasks sem colaboradores continuam

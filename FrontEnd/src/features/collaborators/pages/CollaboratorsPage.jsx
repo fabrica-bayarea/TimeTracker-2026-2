@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../../../shared/components/PageHeader';
-import { IntegrationNotice } from '../../../shared/components/IntegrationNotice';
 import { EmptyState, ErrorNotice, LoadingSkeleton } from '../../../shared/components/AsyncFeedback';
 import { useCollaboratorsData } from '../hooks/useCollaboratorsData';
 import { CollaboratorsTable } from '../components/CollaboratorsTable';
@@ -93,13 +92,6 @@ export function CollaboratorsPage() {
           </span>
         )}
       </p>
-      <IntegrationNotice>
-        `GET /users/` e `GET /activities/realtime` exigem o token do gestor e retornam somente a
-        equipe vinculada a ele. Online, Ausente e Offline são estados calculados pela API a partir
-        da captura e de sua inatividade; eles não confirmam a conexão do Agent. “Sem dados” indica
-        que o usuário não consta na janela realtime de até 24 horas. “Última leitura” é o tempo
-        desde a captura informada, não uma confirmação de sincronização ou contato atual.
-      </IntegrationNotice>
       {error && (
         <ErrorNotice className="mt-5" onRetry={refresh}>
           {error}

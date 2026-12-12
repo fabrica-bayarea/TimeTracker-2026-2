@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { todayIso } from '../../../shared/lib/date';
 import { PageHeader } from '../../../shared/components/PageHeader';
-import { IntegrationNotice } from '../../../shared/components/IntegrationNotice';
 import { ReportFilters } from '../components/ReportFilters';
 import { ReportUsersState } from '../components/ReportUsersState';
 import { ExportActions } from '../components/ExportActions';
@@ -59,11 +58,6 @@ export function ReportsPage() {
           </button>
         }
       />
-      <IntegrationNotice title="Escopo parcial do RF-24/RF-25">
-        O arquivo contém usuário, categoria e tempo registrado de um dia. Período, task, jornada,
-        horas extras e classificação por escopo precisam de novos contratos no backend. A API
-        restringe a lista de usuários, o resumo e a exportação à equipe do gestor autenticado.
-      </IntegrationNotice>
       <section className="card mt-5" aria-busy={!!exporting}>
         <h2 className="font-bold">Filtros disponíveis</h2>
         <ReportFilters

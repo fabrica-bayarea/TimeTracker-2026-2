@@ -15,13 +15,11 @@ afterEach(() => {
 });
 
 describe('ReportsPage', () => {
-  it('offers the existing daily exports with their limited scope explained', async () => {
+  it('offers the existing daily exports without stale backend notices', async () => {
     render(<ReportsPage />);
     expect(screen.getByRole('button', { name: 'Exportar CSV' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Exportar PDF' })).toBeEnabled();
-    expect(
-      screen.getByText(/O arquivo contém usuário, categoria e tempo registrado de um dia/),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Dependência de backend/)).not.toBeInTheDocument();
     await screen.findByText('Nenhum usuário cadastrado.');
   });
 
