@@ -26,6 +26,11 @@ public interface IApiClient
         CancellationToken ct = default
     );
     void SetAuthToken(string? token);
+    string BaseUrl { get; }
+    void UpdateBaseUrl(string newBaseUrl);
+    Task<(bool Ok, string Message)> TestConnectionAsync(
+        string candidateBaseUrl, CancellationToken ct = default
+    );
 }
 
 public class HttpApiClient : IApiClient
@@ -37,33 +42,86 @@ public class HttpApiClient : IApiClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    private readonly HttpClient _http;
     private readonly ApiConfig _config;
+    private HttpClient _http;
+    private string _baseUrl;
+    private string? _authToken;
+
+    public string BaseUrl => _baseUrl;
 
     public HttpApiClient()
     {
         _config = AppConfig.Instance.Api;
+        _baseUrl = AgentConfig.Instance.EffectiveBaseUrl;
+        _http = BuildClient(_baseUrl);
+    }
 
+    private HttpClient BuildClient(string baseUrl)
+    {
         if (_config.RequireHttps &&
-            !_config.BaseUrl.StartsWith(
-                "https://", StringComparison.OrdinalIgnoreCase
-            )
-        )
+            !baseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            // comunicação Agente-API deve ser HTTPS em prod
-            // opcional em appsettings.json (Api.RequireHttps) apenas
-            // para testes contra o uvicorn (HTTP).
             throw new InvalidOperationException(
                 "A URL base da API deve usar HTTPS " +
                 "(ou defina Api.RequireHttps=false para testes locais)."
             );
         }
 
-        _http = new HttpClient
+        HttpClient client = new()
         {
-            BaseAddress = new Uri(_config.BaseUrl),
-            Timeout = TimeSpan.FromSeconds(_config.TimeoutSeconds)
+            BaseAddress = new Uri(baseUrl),
+            Timeout = TimeSpan.FromSeconds(_config.TimeoutSeconds),
         };
+
+        if (!string.IsNullOrWhiteSpace(_authToken))
+        {
+            client.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", _authToken);
+        }
+
+        return client;
+    }
+
+    public void UpdateBaseUrl(string newBaseUrl)
+    {
+        string normalized = AgentConfig.EnsureTrailingSlash(newBaseUrl.Trim());
+        HttpClient next = BuildClient(normalized);
+        _http = next;
+        _baseUrl = normalized;
+    }
+
+    public async Task<(bool Ok, string Message)> TestConnectionAsync(
+        string candidateBaseUrl, CancellationToken ct = default
+    )
+    {
+        try
+        {
+            string normalized = AgentConfig.EnsureTrailingSlash(candidateBaseUrl.Trim());
+            using HttpClient probe = new()
+            {
+                BaseAddress = new Uri(normalized),
+                Timeout = TimeSpan.FromSeconds(5),
+            };
+            using HttpResponseMessage response = await probe.GetAsync("", ct);
+            if (response.IsSuccessStatusCode)
+            {
+                return (true, $"Conexão bem-sucedida ({(int)response.StatusCode} OK).");
+            }
+
+            return (false, $"Servidor respondeu HTTP {(int)response.StatusCode}.");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TaskCanceledException)
+        {
+            return (false, "Tempo esgotado ao conectar ao servidor (5s).");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Não foi possível conectar: {ex.Message}");
+        }
     }
 
     public async Task<SystemSettingsDto?> GetSettingsAsync(
@@ -117,10 +175,9 @@ public class HttpApiClient : IApiClient
 
     public void SetAuthToken(string? token)
     {
-        AuthenticationHeaderValue? auth;
-        auth = string.IsNullOrWhiteSpace(token) ? null : new("Bearer", token);
-
-        _http.DefaultRequestHeaders.Authorization = auth;
+        _authToken = string.IsNullOrWhiteSpace(token) ? null : token;
+        _http.DefaultRequestHeaders.Authorization =
+            _authToken is null ? null : new AuthenticationHeaderValue("Bearer", _authToken);
     }
 
     // Envia o código de 6 dígitos junto com usuário Windows e hostname

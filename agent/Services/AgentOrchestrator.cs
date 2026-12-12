@@ -23,6 +23,7 @@ public class AgentOrchestrator : IDisposable
 
     // o monitoramento só é liberado depois que o agente está associado
     public bool IsAssociated => AgentConfig.Instance.IsAssociated;
+    public string ServerBaseUrl => Api.BaseUrl;
     public event Action<bool>? OnlineStatusChanged;
 
     // Estado mantido só em memória: ao reiniciar o agente volta a
@@ -104,6 +105,13 @@ public class AgentOrchestrator : IDisposable
         Api.SetAuthToken(result.Token);
 
         return result;
+    }
+
+    public void UpdateServerUrl(string normalizedUrl)
+    {
+        AgentConfig.Instance.SaveServerUrl(normalizedUrl);
+        Api.UpdateBaseUrl(normalizedUrl);
+        _ = RefreshTasksAsync();
     }
 
     // Consulta as tasks atribuídas. Nunca lança por falha de rede/HTTP;

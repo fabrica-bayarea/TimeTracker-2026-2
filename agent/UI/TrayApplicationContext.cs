@@ -1,3 +1,7 @@
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
 using TimeTracker.Agent.Config;
 using TimeTracker.Agent.Dtos;
 using TimeTracker.Agent.Services;
@@ -13,6 +17,9 @@ public class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _associateItem;
     private readonly ToolStripMenuItem _tasksItem;
     private readonly System.Windows.Forms.Timer _tasksTimer;
+    private StatusForm? _statusForm;
+    private AssociationForm? _associationForm;
+    private ServerConfigForm? _serverConfigForm;
 
     private const int MaxTaskMenuTextLength = 60;
 
@@ -30,7 +37,13 @@ public class TrayApplicationContext : ApplicationContext
         _orchestrator.ActiveTaskChanged += _ => RebuildTasksMenu();
         _orchestrator.ActiveTaskUnassigned += OnActiveTaskUnassigned;
 
-        ContextMenuStrip menu = new();
+        ContextMenuStrip menu = new()
+        {
+            Renderer = new DashboardMenuRenderer(),
+            Font = DashboardTheme.BodyFont,
+            ShowImageMargin = false,
+            Padding = new Padding(4),
+        };
         ToolStripMenuItem statusItem = new(
             "Status", null, (_, _) => ShowStatus()
         );
@@ -40,6 +53,9 @@ public class TrayApplicationContext : ApplicationContext
         _associateItem = new ToolStripMenuItem(
             "Associar ao gestor...", null, (_, _) => ShowAssociation()
         );
+        ToolStripMenuItem serverItem = new(
+            "Configurar servidor...", null, (_, _) => ShowServerConfig()
+        );
         _tasksItem = new ToolStripMenuItem("Tasks") { Visible = false };
         ToolStripMenuItem exitItem = new(
             "Sair", null, (_, _) => ExitApplication()
@@ -48,18 +64,20 @@ public class TrayApplicationContext : ApplicationContext
         menu.Items.Add(statusItem);
         menu.Items.Add(_tasksItem);
         menu.Items.Add(_associateItem);
+        menu.Items.Add(serverItem);
         menu.Items.Add(_pauseResumeItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(exitItem);
 
         _trayIcon = new()
         {
-            Icon = SystemIcons.Application, // substituir por ícone próprio
+            Icon = LoadTrayIcon(),
             Text = "Time Tracker Agent",
             ContextMenuStrip = menu,
             Visible = true
         };
         _trayIcon.DoubleClick += (_, _) => ShowStatus();
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         // Atualiza a lista sempre que o menu é aberto e periodicamente
         menu.Opening += async (_, _) => await RefreshTasksAsync();
@@ -93,19 +111,215 @@ public class TrayApplicationContext : ApplicationContext
             );
     }
 
+    private void OnUserPreferenceChanged(
+        object sender, UserPreferenceChangedEventArgs e
+    )
+    {
+        try
+        {
+            _trayIcon.Icon = LoadTrayIcon();
+        }
+        catch
+        {
+            // Ignora falha ao atualizar ícone em mudança de tema
+        }
+    }
+
+    private static bool IsSystemLightTheme()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+            );
+            object? val = key?.GetValue("SystemUsesLightTheme");
+            if (val is int intVal)
+                return intVal != 0;
+        }
+        catch
+        {
+            // Assume tema escuro como padrão na barra de tarefas
+        }
+
+        return false;
+    }
+
+    private static Icon LoadTrayIcon()
+    {
+        try
+        {
+            string svgPath = Path.Combine(
+                AppContext.BaseDirectory, "icon.svg"
+            );
+
+            if (File.Exists(svgPath))
+            {
+                string svgContent = File.ReadAllText(svgPath);
+                return RenderSvgIcon(svgContent);
+            }
+
+            string pngPath = Path.Combine(
+                AppContext.BaseDirectory, "icon.png"
+            );
+
+            if (File.Exists(pngPath))
+            {
+                using Bitmap bmp = new(pngPath);
+                return Icon.FromHandle(bmp.GetHicon());
+            }
+        }
+        catch
+        {
+            // Fallback para ícone padrão do sistema caso ocorra falha ao ler o ícone
+        }
+
+        return SystemIcons.Application;
+    }
+
+    private static Icon RenderSvgIcon(string svgContent)
+    {
+        const int size = 64;
+        const float scale = size / 100f;
+
+        Color strokeColor = IsSystemLightTheme()
+            ? Color.FromArgb(255, 17, 24, 39)
+            : Color.White;
+
+        float strokeWidth = 9f;
+        Match swMatch = Regex.Match(svgContent, @"stroke-width=""([\d.]+)""");
+        if (swMatch.Success &&
+            float.TryParse(
+                swMatch.Groups[1].Value,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out float parsedSw
+            ))
+        {
+            strokeWidth = parsedSw;
+        }
+
+        using Bitmap bmp = new(size, size);
+        using Graphics g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        g.Clear(Color.Transparent);
+
+        using Pen pen = new(strokeColor, strokeWidth * scale)
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round
+        };
+
+        // Arco principal do relógio: <path d="M 44 76 A 34 34 0 1 1 76 44" />
+        g.DrawArc(
+            pen,
+            8f * scale,
+            8f * scale,
+            68f * scale,
+            68f * scale,
+            86.63f,
+            276.74f
+        );
+
+        // Ponteiros do relógio: <path d="M 42 22 V 42 H 56" />
+        using (GraphicsPath hands = new())
+        {
+            hands.AddLines(
+                [
+                    new PointF(42f * scale, 22f * scale),
+                    new PointF(42f * scale, 42f * scale),
+                    new PointF(56f * scale, 42f * scale)
+                ]
+            );
+            g.DrawPath(pen, hands);
+        }
+
+        // Lupa (círculo): <circle cx="68" cy="68" r="15" />
+        g.DrawEllipse(
+            pen,
+            (68f - 15f) * scale,
+            (68f - 15f) * scale,
+            30f * scale,
+            30f * scale
+        );
+
+        // Cabo da lupa: <line x1="79" y1="79" x2="94" y2="94" />
+        g.DrawLine(
+            pen,
+            79f * scale,
+            79f * scale,
+            94f * scale,
+            94f * scale
+        );
+
+        return Icon.FromHandle(bmp.GetHicon());
+    }
+
     private void ShowAssociation()
     {
-        using AssociationForm form = new(_orchestrator);
+        if (_associationForm is { IsDisposed: false })
+        {
+            _associationForm.BringToFront();
+            _associationForm.Activate();
+            return;
+        }
 
-        form.ShowDialog();
+        using AssociationForm form = new(_orchestrator)
+        {
+            Icon = _trayIcon.Icon
+        };
+        _associationForm = form;
+        try
+        {
+            form.ShowDialog();
+        }
+        finally
+        {
+            _associationForm = null;
+        }
         ApplyAssociationState();
+    }
+
+    private void ShowServerConfig()
+    {
+        if (_serverConfigForm is { IsDisposed: false })
+        {
+            _serverConfigForm.BringToFront();
+            _serverConfigForm.Activate();
+            return;
+        }
+
+        using ServerConfigForm form = new(_orchestrator)
+        {
+            Icon = _trayIcon.Icon
+        };
+        _serverConfigForm = form;
+        try
+        {
+            if (form.ShowDialog() == DialogResult.OK && form.Saved)
+            {
+                _trayIcon.ShowBalloonTip(
+                    3000, "Time Tracker",
+                    $"Servidor atualizado para {_orchestrator.ServerBaseUrl}",
+                    ToolTipIcon.Info
+                );
+            }
+        }
+        finally
+        {
+            _serverConfigForm = null;
+        }
     }
 
     // Atualiza o menu e libera o monitoramento quando o agente está associado
     private void ApplyAssociationState()
     {
         bool associated = _orchestrator.IsAssociated;
-        _associateItem.Visible = !associated;
+        _associateItem.Visible = true;
+        _associateItem.Text = associated
+            ? "Alterar código do gestor..."
+            : "Associar ao gestor...";
         _pauseResumeItem.Visible = associated;
         _tasksItem.Visible = associated;
 
@@ -284,9 +498,21 @@ public class TrayApplicationContext : ApplicationContext
 
     private void ShowStatus()
     {
-        using StatusForm statusForm = new(_orchestrator);
+        if (_statusForm is { IsDisposed: false })
+        {
+            if (_statusForm.WindowState == FormWindowState.Minimized)
+                _statusForm.WindowState = FormWindowState.Normal;
+            _statusForm.BringToFront();
+            _statusForm.Activate();
+            return;
+        }
 
-        statusForm.ShowDialog();
+        _statusForm = new StatusForm(_orchestrator, ShowServerConfig, ShowAssociation)
+        {
+            Icon = _trayIcon.Icon
+        };
+        _statusForm.FormClosed += (_, _) => _statusForm = null;
+        _statusForm.Show();
     }
 
     private void TogglePause()
@@ -334,6 +560,8 @@ public class TrayApplicationContext : ApplicationContext
 
     private void ExitApplication()
     {
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+
         _tasksTimer.Stop();
         _tasksTimer.Dispose();
 
