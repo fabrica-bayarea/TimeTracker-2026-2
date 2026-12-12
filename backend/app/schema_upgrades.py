@@ -204,6 +204,66 @@ def _add_activity_logs_capture_index(engine: Engine) -> None:
         ))
 
 
+def _add_activity_logs_received_at(engine: Engine) -> None:
+    """activity_logs.received_at: instante real de recebimento no servidor"""
+    inspector = inspect(engine)
+
+    if "activity_logs" not in inspector.get_table_names():
+        return
+
+    columns = {c["name"] for c in inspector.get_columns("activity_logs")}
+    if "received_at" in columns:
+        return
+
+    datetime_type = DateTime(timezone=True).compile(dialect=engine.dialect)
+
+    with engine.begin() as conn:
+        conn.execute(text(
+            f"ALTER TABLE activity_logs ADD COLUMN received_at {datetime_type}"
+        ))
+        if "captured_at" in columns:
+            conn.execute(text(
+                "UPDATE activity_logs SET received_at = captured_at "
+                "WHERE received_at IS NULL"
+            ))
+
+
+def _add_system_settings_singleton(engine: Engine) -> None:
+    """system_settings.singleton_key: garante fisicamente linha única"""
+    inspector = inspect(engine)
+
+    if "system_settings" not in inspector.get_table_names():
+        return
+
+    columns = {c["name"] for c in inspector.get_columns("system_settings")}
+
+    with engine.begin() as conn:
+        if "singleton_key" not in columns:
+            conn.execute(text(
+                "ALTER TABLE system_settings "
+                "ADD COLUMN singleton_key INTEGER DEFAULT 1"
+            ))
+
+        rows = conn.execute(text(
+            "SELECT id FROM system_settings ORDER BY updated_at DESC, id DESC"
+        )).fetchall()
+        if len(rows) > 1:
+            keep_id = rows[0][0]
+            conn.execute(
+                text("DELETE FROM system_settings WHERE id != :keep_id"),
+                {"keep_id": keep_id},
+            )
+
+        conn.execute(text(
+            "UPDATE system_settings SET singleton_key = 1 "
+            "WHERE singleton_key IS NULL OR singleton_key != 1"
+        ))
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_system_settings_singleton_key "
+            "ON system_settings (singleton_key)"
+        ))
+
+
 def apply_schema_upgrades(engine: Engine) -> None:
     """Chame depois de `Base.metadata.create_all`"""
     _add_users_manager_id(engine)
@@ -211,3 +271,5 @@ def apply_schema_upgrades(engine: Engine) -> None:
     _add_managers_association_code(engine)
     _add_activity_logs_sync_columns(engine)
     _add_activity_logs_capture_index(engine)
+    _add_activity_logs_received_at(engine)
+    _add_system_settings_singleton(engine)

@@ -2,6 +2,7 @@ import enum
 import uuid
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     Integer,
     String,
@@ -177,6 +178,8 @@ class ActivityLog(Base):
     is_idle = Column(Boolean, default=False, nullable=False)
     captured_at = Column(DateTime(timezone=True), server_default=func.now(),
                          nullable=False)
+    received_at = Column(DateTime(timezone=True), server_default=func.now(),
+                         nullable=False)
 
     # Preenchidos apenas pelos registros de `POST /activities/sync` (nulos
     # nas leituras avulsas de `POST /activities/`).
@@ -217,8 +220,13 @@ class SystemSettings(Base):
     __tablename__ = "system_settings"
 
     id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid7)
+    singleton_key = Column(Integer, nullable=False, default=1, unique=True)
     capture_interval_seconds = Column(Integer, nullable=False, default=10)
     idle_timeout_seconds = Column(Integer, nullable=False,
                                   default=MAX_IDLE_SECONDS)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now(),
                         server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("singleton_key = 1", name="ck_system_settings_singleton"),
+    )

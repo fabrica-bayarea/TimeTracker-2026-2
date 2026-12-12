@@ -803,18 +803,22 @@ def sync_activity_logs(
 def _realtime_status(
         seconds_since: int,
         is_idle: bool,
+        *,
+        idle_after: int = IDLE_AFTER_SECONDS,
 ) -> schemas.RealtimeStatus:
     """
     Falta de comunicação e inatividade são coisas diferentes:
-    - offline: nenhuma leitura há mais de OFFLINE_AFTER_SECONDS;
+    - offline: nenhuma leitura há mais de `max(OFFLINE_AFTER_SECONDS, idle_after)`;
     - ausente: o Agente comunica, mas reportou inatividade (`is_idle`) ou a
-      última leitura passou de IDLE_AFTER_SECONDS;
+      última leitura passou de `idle_after` (`SystemSettings.idle_timeout_seconds`);
     - online: o Agente comunica e o colaborador está ativo
     """
-    if seconds_since > OFFLINE_AFTER_SECONDS:
+    offline_after = max(OFFLINE_AFTER_SECONDS, idle_after)
+
+    if seconds_since > offline_after:
         return schemas.RealtimeStatus.offline
 
-    if is_idle or seconds_since > IDLE_AFTER_SECONDS:
+    if is_idle or seconds_since > idle_after:
         return schemas.RealtimeStatus.ausente
 
     return schemas.RealtimeStatus.online
@@ -861,6 +865,9 @@ def get_realtime_view(
         .all()
     )
 
+    settings = get_settings(db)
+    idle_after = settings.idle_timeout_seconds
+
     result = []
 
     for log, user, category in rows:
@@ -879,7 +886,9 @@ def get_realtime_view(
                 category=category.name if category else None,
                 is_idle=log.is_idle,
                 seconds_since_last_activity=seconds_since,
-                status=_realtime_status(seconds_since, log.is_idle),
+                status=_realtime_status(
+                    seconds_since, log.is_idle, idle_after=idle_after
+                ),
             )
         )
 
@@ -1118,15 +1127,223 @@ def get_attendance(
     )
 
 
+def get_task_productivity(
+        db: Session,
+        task_id: uuid.UUID,
+        target_date: date,
+        username: str | None = None,
+        *,
+        manager_id: uuid.UUID,
+) -> schemas.TaskProductivityResponse | None:
+    """
+    Tempo total registrado e tempo produtivo de uma task no dia civil de
+    `target_date` (fuso do Dashboard).
+
+    - Retorna `None` se a task não existir ou não pertencer ao gestor.
+    - `productive_seconds` soma apenas atividades com `scope == "in_scope"` e
+      `is_idle == False`.
+    """
+    task = (
+        db.query(models.Task)
+          .filter(
+              models.Task.id == task_id,
+              models.Task.manager_id == manager_id,
+          )
+          .first()
+    )
+    if task is None:
+        return None
+
+    day_start, day_end = local_day_bounds_utc(target_date)
+
+    query = (
+        db.query(
+            models.ActivityLog.duration_seconds,
+            models.ActivityLog.scope,
+            models.ActivityLog.is_idle,
+        )
+        .join(models.User, models.User.id == models.ActivityLog.user_id)
+        .filter(
+            models.ActivityLog.task_id == task.id,
+            models.User.manager_id == manager_id,
+            models.ActivityLog.captured_at >= day_start,
+            models.ActivityLog.captured_at < day_end,
+        )
+    )
+
+    if username:
+        query = query.filter(models.User.username == username)
+
+    registered_seconds = 0
+    productive_seconds = 0
+
+    for duration, scope, is_idle in query.all():
+        secs = int(duration or 0)
+        registered_seconds += secs
+        if scope == models.ActivityScope.IN_SCOPE.value and not is_idle:
+            productive_seconds += secs
+
+    return schemas.TaskProductivityResponse(
+        task_id=task.id,
+        title=task.title,
+        registered_seconds=registered_seconds,
+        productive_seconds=productive_seconds,
+    )
+
+
+def get_task_timeline(
+        db: Session,
+        task_id: uuid.UUID,
+        target_date: date,
+        username: str | None = None,
+        *,
+        manager_id: uuid.UUID,
+) -> schemas.TaskTimelineResponse | None:
+    """
+    Lista cronológica de eventos vinculados a uma task no dia civil de
+    `target_date` (fuso do Dashboard).
+
+    - Retorna `None` se a task não existir ou não pertencer ao gestor.
+    - Timestamps retornados no fuso `America/Sao_Paulo`.
+    """
+    task = (
+        db.query(models.Task)
+          .filter(
+              models.Task.id == task_id,
+              models.Task.manager_id == manager_id,
+          )
+          .first()
+    )
+    if task is None:
+        return None
+
+    day_start, day_end = local_day_bounds_utc(target_date)
+
+    query = (
+        db.query(models.ActivityLog, models.User.username)
+        .join(models.User, models.User.id == models.ActivityLog.user_id)
+        .filter(
+            models.ActivityLog.task_id == task.id,
+            models.User.manager_id == manager_id,
+            models.ActivityLog.captured_at >= day_start,
+            models.ActivityLog.captured_at < day_end,
+        )
+    )
+
+    if username:
+        query = query.filter(models.User.username == username)
+
+    rows = query.order_by(
+        models.ActivityLog.captured_at.asc(),
+        models.ActivityLog.id.asc(),
+    ).all()
+
+    return schemas.TaskTimelineResponse(
+        task_id=task.id,
+        events=[
+            schemas.TaskTimelineEventOut(
+                id=log.id,
+                username=uname,
+                process_name=log.process_name,
+                window_title=log.window_title,
+                captured_at=_as_utc(log.captured_at).astimezone(DASHBOARD_TZ),
+                duration_seconds=int(log.duration_seconds or 0),
+                is_idle=bool(log.is_idle),
+            )
+            for log, uname in rows
+        ],
+    )
+
+
+def get_agents_status(
+        db: Session,
+        username: str | None = None,
+        *,
+        manager_id: uuid.UUID,
+) -> schemas.AgentStatusResponse:
+    """
+    Status de comunicação por máquina (BE-10), baseado em `received_at`
+    (instante real de recebimento no servidor) e separado de inatividade.
+    """
+    now = datetime.now(timezone.utc)
+
+    team_query = (
+        db.query(models.User)
+          .filter(models.User.manager_id == manager_id)
+          .order_by(models.User.username)
+    )
+    if username:
+        team_query = team_query.filter(models.User.username == username)
+
+    users = team_query.all()
+    if not users:
+        return schemas.AgentStatusResponse(agents=[])
+
+    user_by_id = {u.id: u for u in users}
+    rows = (
+        db.query(
+            models.ActivityLog.user_id,
+            models.ActivityLog.hostname,
+            func.max(models.ActivityLog.received_at).label("last_received_at"),
+        )
+        .filter(models.ActivityLog.user_id.in_(list(user_by_id.keys())))
+        .group_by(models.ActivityLog.user_id, models.ActivityLog.hostname)
+        .all()
+    )
+
+    agents_map: dict[tuple[str, str], schemas.AgentStatusOut] = {}
+
+    for user_id, hostname, last_received in rows:
+        user = user_by_id[user_id]
+        received_utc = _as_utc(last_received) if last_received is not None else None
+        if received_utc is None:
+            conn_status = schemas.AgentConnectionStatus.unknown
+            last_local = None
+        else:
+            age = max(0, int((now - received_utc).total_seconds()))
+            conn_status = (
+                schemas.AgentConnectionStatus.offline
+                if age > OFFLINE_AFTER_SECONDS
+                else schemas.AgentConnectionStatus.online
+            )
+            last_local = received_utc.astimezone(DASHBOARD_TZ)
+
+        agents_map[(user.username, hostname)] = schemas.AgentStatusOut(
+            username=user.username,
+            hostname=hostname,
+            last_record_at=last_local,
+            connection_status=conn_status,
+        )
+
+    for user in users:
+        has_entry = any(uname == user.username for uname, _ in agents_map)
+        if not has_entry and user.machine_name:
+            agents_map[(user.username, user.machine_name)] = schemas.AgentStatusOut(
+                username=user.username,
+                hostname=user.machine_name,
+                last_record_at=None,
+                connection_status=schemas.AgentConnectionStatus.unknown,
+            )
+
+    ordered = [
+        agents_map[key]
+        for key in sorted(agents_map.keys(), key=lambda k: (k[0], k[1]))
+    ]
+    return schemas.AgentStatusResponse(agents=ordered)
+
+
 def get_settings(db: Session) -> models.SystemSettings:
     settings = db.query(models.SystemSettings).first()
 
     if not settings:
-        settings = models.SystemSettings()
-
+        settings = models.SystemSettings(singleton_key=1)
         db.add(settings)
-        db.commit()
-        db.refresh(settings)
+        try:
+            db.commit()
+            db.refresh(settings)
+        except IntegrityError:
+            db.rollback()
+            settings = db.query(models.SystemSettings).first()
 
     return settings
 

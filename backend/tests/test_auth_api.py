@@ -339,16 +339,13 @@ def test_openapi_documenta_auth_e_esquema_bearer(client):
 
 def test_rotas_publicas_e_rotas_ainda_abertas(client, db):
     """
-    Fixa o que ainda NÃO exige token: healthcheck, pareamento do Agente
-    (público por necessidade) e /config e /categories (dados globais,
-    pendentes de decisão). Dashboard, users, activities e tasks estão
-    protegidos (veja test_tasks_and_association.py)
-
-    Ao proteger /config ou /categories, atualize este teste de propósito
+    Fixa o que permanece público: healthcheck e pareamento do Agente
+    (público por necessidade). `/config/` e `/categories/` agora exigem
+    autenticação (BE-13).
     """
     assert client.get("/").status_code == status.HTTP_200_OK
-    assert client.get("/config/").status_code == status.HTTP_200_OK
-    assert client.get("/categories/").status_code == status.HTTP_200_OK
+    assert client.get("/config/").status_code == status.HTTP_401_UNAUTHORIZED
+    assert client.get("/categories/").status_code == status.HTTP_401_UNAUTHORIZED
     # Sem token, mas chega à validação do corpo (não é barrada por 401)
     assert client.post("/collaborators/associate", json={}).status_code == (
         status.HTTP_422_UNPROCESSABLE_CONTENT

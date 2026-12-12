@@ -637,10 +637,70 @@ class AttendanceResponse(BaseModel):
     users: list[UserAttendance]
 
 
+class TaskProductivityResponse(BaseModel):
+    """
+    Tempo registrado e produtivo de uma task no dia civil.
+    Alinhado ao validador `validTaskProductivity` do Dashboard.
+    """
+
+    task_id: uuid.UUID
+    title: str
+    registered_seconds: int = Field(ge=0)
+    productive_seconds: int = Field(ge=0)
+
+
+class TaskTimelineEventOut(BaseModel):
+    """
+    Evento cronológico vinculado a uma task.
+    Alinhado ao validador `validTaskTimeline` do Dashboard.
+    """
+
+    id: uuid.UUID
+    username: str
+    process_name: str
+    window_title: str | None = None
+    captured_at: AwareDatetime
+    duration_seconds: int = Field(ge=0)
+    is_idle: bool
+
+
+class TaskTimelineResponse(BaseModel):
+    task_id: uuid.UUID
+    events: list[TaskTimelineEventOut]
+
+
+# Agent connectivity status (BE-10)
+class AgentConnectionStatus(str, Enum):
+    online = "online"
+    offline = "offline"
+    unknown = "unknown"
+
+
+class AgentStatusOut(BaseModel):
+    """Status de comunicação por máquina (baseado em `received_at`)."""
+
+    username: str
+    hostname: str
+    last_record_at: AwareDatetime | None
+    connection_status: AgentConnectionStatus
+
+
+class AgentStatusResponse(BaseModel):
+    agents: list[AgentStatusOut]
+
+
 # Settings
+MAX_CAPTURE_INTERVAL_SECONDS = 3600
+MAX_IDLE_TIMEOUT_SECONDS = 86400
+
+
 class SystemSettingsBase(BaseModel):
-    capture_interval_seconds: int = Field(10, ge=1)
-    idle_timeout_seconds: int = Field(300, ge=1)
+    capture_interval_seconds: int = Field(
+        10, ge=1, le=MAX_CAPTURE_INTERVAL_SECONDS
+    )
+    idle_timeout_seconds: int = Field(
+        300, ge=1, le=MAX_IDLE_TIMEOUT_SECONDS
+    )
 
 
 class SystemSettingsUpdate(SystemSettingsBase):

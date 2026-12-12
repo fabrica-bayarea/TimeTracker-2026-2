@@ -3,10 +3,19 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from .. import schemas, crud
+from .. import schemas, crud, security
 from ..database import get_db
 
-router = APIRouter(prefix="/categories", tags=["Categorias"])
+router = APIRouter(
+    prefix="/categories",
+    tags=["Categorias"],
+    dependencies=[Depends(security.get_current_manager)],
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {
+            "description": "Token de gestor ausente, inválido ou expirado."
+        }
+    },
+)
 
 
 @router.get(

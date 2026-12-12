@@ -284,3 +284,38 @@ def get_current_agent(
         raise _unauthorized()
 
     return user
+
+
+def get_current_manager_or_agent(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> models.Manager | models.User:
+    """
+    Aceita tanto JWT de gestor quanto token do Agente Desktop.
+    Usada em rotas de leitura compartilhadas (ex.: `GET /config/`).
+    """
+    if credentials is None:
+        raise _unauthorized()
+
+    token = credentials.credentials
+
+    try:
+        manager_id = decode_access_token(token)
+    except InvalidTokenError:
+        manager_id = None
+
+    if manager_id is not None:
+        manager = db.get(models.Manager, manager_id)
+        if manager is not None:
+            return manager
+
+    try:
+        user_id = decode_agent_token(token)
+    except InvalidTokenError:
+        raise _unauthorized() from None
+
+    user = db.get(models.User, user_id)
+    if user is None or user.manager_id is None:
+        raise _unauthorized()
+
+    return user

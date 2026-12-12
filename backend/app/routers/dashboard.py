@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from fpdf import FPDF
@@ -111,6 +111,77 @@ def attendance(
     return crud.get_attendance(
         db, target_date, username, manager_id=manager.id
     )
+
+
+@router.get(
+    "/tasks/{task_id}/productivity",
+    response_model=schemas.TaskProductivityResponse,
+    summary="Tempo registrado e produtivo de uma task",
+    description=(
+        "Para o dia civil informado (fuso `America/Sao_Paulo`), retorna o "
+        "tempo total registrado na task e o tempo produtivo (atividades com "
+        "`scope == \"in_scope\"` e `is_idle == False`). Exige que a task "
+        "pertença ao gestor autenticado."
+    ),
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "description": "Task não encontrada para o gestor autenticado."
+        }
+    },
+)
+def task_productivity(
+    task_id: uuid.UUID,
+    target_date: date = Query(..., alias="date",
+                              description="Data no formato AAAA-MM-DD"),
+    username: Optional[str] = Query(None,
+                                    description="Filtrar por colaborador"),
+    manager: models.Manager = Depends(security.get_current_manager),
+    db: Session = Depends(get_db),
+):
+    result = crud.get_task_productivity(
+        db, task_id, target_date, username, manager_id=manager.id
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Task não encontrada.",
+        )
+    return result
+
+
+@router.get(
+    "/tasks/{task_id}/timeline",
+    response_model=schemas.TaskTimelineResponse,
+    summary="Linha do tempo cronológica de uma task",
+    description=(
+        "Para o dia civil informado (fuso `America/Sao_Paulo`), retorna os "
+        "eventos de atividade vinculados à task em ordem cronológica "
+        "crescente. Exige que a task pertença ao gestor autenticado."
+    ),
+    responses={
+        status.HTTP_404_NOT_FOUND: {
+            "description": "Task não encontrada para o gestor autenticado."
+        }
+    },
+)
+def task_timeline(
+    task_id: uuid.UUID,
+    target_date: date = Query(..., alias="date",
+                              description="Data no formato AAAA-MM-DD"),
+    username: Optional[str] = Query(None,
+                                    description="Filtrar por colaborador"),
+    manager: models.Manager = Depends(security.get_current_manager),
+    db: Session = Depends(get_db),
+):
+    result = crud.get_task_timeline(
+        db, task_id, target_date, username, manager_id=manager.id
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Task não encontrada.",
+        )
+    return result
 
 
 @router.get(
