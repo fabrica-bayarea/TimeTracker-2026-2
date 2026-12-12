@@ -443,7 +443,9 @@ def test_corrida_entre_lotes_simultaneos_nao_duplica_nem_falha(
             # Usa um engine próprio, descartado em seguida: uma conexão
             # extra no pool compartilhado ficaria com o schema do SQLite em
             # cache e quebraria testes de reflexão que rodam depois
-            other_engine = create_engine(str(session.get_bind().url))
+            # `str(url)` mascara a senha, o que quebra no PostgreSQL
+            url = session.get_bind().url.render_as_string(hide_password=False)
+            other_engine = create_engine(url)
 
             try:
                 with Session(other_engine) as concurrent:

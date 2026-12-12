@@ -4,42 +4,63 @@ services:
     container_name: timetracker-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
+      # A partir do Postgres 18 o padrão mudou; fixar mantém os dados no
+      # volume nomeado abaixo
+      PGDATA: /var/lib/postgresql/data
+    # Só local: o banco não deve ficar acessível pela rede
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - timetracker_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U timetracker"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  seed:
-    build: .
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-    depends_on:
-      db:
-        condition: service_healthy
-    command: python seed.py
+      retries: 10
 
   api:
     build: .
     container_name: timetracker-api
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+      DATABASE_URL: ${DATABASE_URL:?defina DATABASE_URL no .env}
+      # Fixa: trocá-la invalida os tokens já emitidos (gestores e Agentes)
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?defina uma JWT_SECRET_KEY fixa no .env}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
       AGENT_TOKEN_EXPIRE_MINUTES: ${AGENT_TOKEN_EXPIRE_MINUTES:-525600}
+      # Origens HTTPS do Dashboard; vazio = só desenvolvimento local
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      BUSINESS_TIMEZONE: ${BUSINESS_TIMEZONE:-America/Sao_Paulo}
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  # Roda uma vez depois que a API criou as tabelas (evita duas criações de
+  # schema ao mesmo tempo no primeiro start)
+  seed:
+    build: .
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?defina DATABASE_URL no .env}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: "no"
+    command: python seed.py
 
 volumes:
   timetracker_pgdata:

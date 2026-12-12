@@ -230,7 +230,9 @@ def test_corrida_de_reenvios_nao_duplica_nem_falha(
 
         if calls["n"] == 1:
             # Já existe, mas a primeira consulta não enxerga
-            other = create_engine(str(session.get_bind().url))
+            # `str(url)` mascara a senha, o que quebra no PostgreSQL
+            url = session.get_bind().url.render_as_string(hide_password=False)
+            other = create_engine(url)
 
             try:
                 with Session(other) as concurrent:

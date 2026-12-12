@@ -1,10 +1,10 @@
 from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 
+from .cors import add_cors
 from .database import Base, engine
 from . import models # registra modelos antes do create_all.
 from .routers import (
@@ -40,14 +40,8 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
-# Ajustar allow_origins para o domínio real do dashboard em prod.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Origens permitidas: variável CORS_ALLOWED_ORIGINS (veja app/cors.py)
+add_cors(app)
 
 
 @app.exception_handler(RequestValidationError)

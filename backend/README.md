@@ -14,11 +14,17 @@ docker compose up --build
 - ReDoc: http://localhost:8000/redoc
 - OpenAPI JSON: http://localhost:8000/openapi.json
 
-Popule categorias e regras padrão (uma vez, com os containers no ar):
+O serviço `seed` roda sozinho depois que a API fica saudável (a API cria as
+tabelas primeiro). Para repetir o seed:
 
 ```bash
-docker compose exec api python seed.py
+docker compose run --rm seed
 ```
+
+O `docker compose up` recusa iniciar sem `JWT_SECRET_KEY`, `DATABASE_URL` e as
+variáveis do Postgres no `.env`. A `JWT_SECRET_KEY` precisa ser **fixa**:
+trocá-la invalida os tokens já emitidos. O banco só é publicado em
+`127.0.0.1:5432` (não na rede) e a API tem healthcheck (`GET /`).
 
 ## Rodando localmente (sem Docker)
 
@@ -36,11 +42,29 @@ python seed.py
 uvicorn app.main:app --reload
 ```
 
+## CORS e publicação com HTTPS
+
+O navegador só deixa o Dashboard chamar a API se a origem dele estiver em
+`CORS_ALLOWED_ORIGINS` (veja `.env.example`):
+
+```bash
+# origens separadas por vírgula: esquema://host[:porta], sem barra final nem caminho
+CORS_ALLOWED_ORIGINS=https://dashboard.exemplo.com
+```
+
+- **Vazio**: vale só o desenvolvimento local (`http://localhost` e `http://127.0.0.1` nas portas 5173 e 4173), que é onde a suíte E2E do Dashboard roda.
+- **Curinga `*` não é aceito**, porque a API responde com credenciais; um valor com curinga ou mal formado impede a API de iniciar, com mensagem clara.
+- Para as origens listadas, o preflight `OPTIONS` com `Authorization` é aceito; para as demais, recusado (400) e sem cabeçalhos CORS.
+- Para publicar: aponte o túnel (Cloudflare Tunnel, ngrok) ou o proxy reverso com TLS para a porta 8000 da API, coloque a origem **HTTPS** do Dashboard em `CORS_ALLOWED_ORIGINS` e gere o Frontend com `VITE_API_URL` apontando para a URL HTTPS da API (o Dashboard em HTTPS recusa uma API em HTTP).
+- Atrás de um túnel ou proxy, todos os clientes chegam com o mesmo IP, e o limite de tentativas inválidas de `POST /associate/` conta por IP: as falhas de um cliente passam a valer para todos.
+- Para homologação use somente banco e contas descartáveis.
+
 ## Estrutura do projeto
 
 ```
 app/
-  main.py          # cria o app FastAPI, CORS, inclui routers, configura Swagger
+  main.py          # cria o app FastAPI, inclui routers, configura Swagger
+  cors.py          # origens do CORS (CORS_ALLOWED_ORIGINS)
   database.py      # engine/session SQLAlchemy
   models.py        # entidades: User, Manager, Category, CategorizationRule, ActivityLog, SystemSettings
   schemas.py       # schemas Pydantic (request/response)
