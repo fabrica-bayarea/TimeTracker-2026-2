@@ -59,7 +59,9 @@ describe('TaskProductivityCard', () => {
     rerender(<TaskProductivityCard error="API 500" onRetry={onRetry} />);
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(onRetry).toHaveBeenCalledOnce();
-    rerender(<TaskProductivityCard available metrics={null} />);
+    rerender(<TaskProductivityCard available selectedTaskId={metrics.task_id} metrics={null} />);
     expect(screen.getByText(/Não há métricas para a Task/)).toBeInTheDocument();
+    rerender(<TaskProductivityCard available selectedTaskId="" metrics={null} />);
+    expect(screen.getByText(/Selecione uma Task/)).toBeInTheDocument();
   });
 });

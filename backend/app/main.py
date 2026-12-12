@@ -9,6 +9,7 @@ from .database import Base, engine
 from . import models # registra modelos antes do create_all.
 from .routers import (
     activities,
+    agents,
     auth,
     dashboard,
     categories,
@@ -69,6 +70,7 @@ async def validation_exception_handler(
 
 app.include_router(auth.router)
 app.include_router(activities.router)
+app.include_router(agents.router)
 app.include_router(dashboard.router)
 app.include_router(categories.router)
 app.include_router(config.router)

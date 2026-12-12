@@ -18,5 +18,14 @@ export function createTaskAnalyticsSource({
       summaryEnabled && typeof client.taskSummary === 'function'
         ? (date, username, taskId, signal) => client.taskSummary(date, username, taskId, signal)
         : null,
+    productivity:
+      summaryEnabled && typeof client.taskProductivity === 'function'
+        ? (taskId, date, username, signal) =>
+            client.taskProductivity(taskId, date, username, signal)
+        : null,
+    timeline:
+      summaryEnabled && typeof client.taskTimeline === 'function'
+        ? (taskId, date, username, signal) => client.taskTimeline(taskId, date, username, signal)
+        : null,
   };
 }

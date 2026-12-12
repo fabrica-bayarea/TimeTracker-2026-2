@@ -10,17 +10,17 @@ Estado das issues consultado no GitHub em 10/12/2026: [#141 aberta](https://gith
 
 | ID    | Estado                                                  | Prioridade | Tema                                              |
 | ----- | ------------------------------------------------------- | ---------: | ------------------------------------------------- |
-| BE-03 | Bloqueado                                               |         P1 | CORS e deploy HTTPS                               |
-| BE-04 | Pendente                                                |         P1 | Seed de configuração com UUID                     |
-| BE-05 | Pendente                                                |         P2 | Aplicação do limite de inatividade                |
+| BE-03 | Implementado em código (`cors.py`); deploy HTTPS externo|         P1 | CORS e deploy HTTPS                               |
+| BE-04 | Resolvido                                               |          — | Seed de configuração com UUID                     |
+| BE-05 | Resolvido                                               |          — | Aplicação do limite de inatividade no realtime    |
 | BE-06 | Resolvido no código local; testes do Backend existentes |          — | Idempotência e desempate realtime                 |
 | BE-07 | Resolvido no código local; integração externa pendente  |          — | Capturas futuras e fuso de negócio                |
 | BE-08 | Correção local implementada; homologação pendente       |         P2 | Segurança e semântica das exportações             |
-| BE-09 | Pendente                                                |         P2 | Unicidade e limites da configuração               |
-| BE-10 | Parcialmente implementado                               |         P2 | Conectividade do Agent separada de inatividade    |
+| BE-09 | Resolvido                                               |          — | Unicidade (singleton) e limites da configuração   |
+| BE-10 | Resolvido no Backend (`GET /agents/status`)             |          — | Conectividade do Agent separada de inatividade    |
 | BE-11 | Resolvido no código local; testes do Backend existentes |          — | Consulta de Tasks pelo Agent                      |
-| BE-12 | Analytics implementados; ingestão do Agent pendente     |         P1 | Vínculo de atividades com Tasks e homologação     |
-| BE-13 | Bloqueado                                               |         P1 | Política de acesso para configuração e categorias |
+| BE-12 | Analytics completos (resumo, produtividade, timeline); falta Agent | P1 | Vínculo de atividades com Tasks e homologação     |
+| BE-13 | Resolvido                                               |          — | Política de acesso para configuração e categorias |
 | BE-14 | Implementado; homologação real pendente                 |         P2 | Consulta diária de primeiro e último registro     |
 
 ### BE-03 — Configurar CORS e deploy HTTPS por ambiente

@@ -41,7 +41,9 @@ export function TaskProductivityCard({
       )}
       {!loading && !error && available && metrics == null && (
         <EmptyState className="mt-3">
-          Não há métricas para a Task e os filtros selecionados.
+          {selectedTaskId
+            ? 'Não há métricas para a Task e os filtros selecionados.'
+            : 'Selecione uma Task nos filtros acima para visualizar o tempo registrado e produtivo.'}
         </EmptyState>
       )}
       {!loading && !error && available && metrics != null && !validMetrics && (

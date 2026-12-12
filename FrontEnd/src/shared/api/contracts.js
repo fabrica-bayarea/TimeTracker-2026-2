@@ -126,6 +126,8 @@
  * @property {(date: string, username?: string, signal?: AbortSignal) => Promise<DailySummary>} summary
  * @property {(date: string, username?: string, signal?: AbortSignal) => Promise<Attendance>} attendance
  * @property {(date: string, username?: string, taskId?: string, signal?: AbortSignal) => Promise<TaskSummary>} taskSummary
+ * @property {(taskId: string, date: string, username?: string, signal?: AbortSignal) => Promise<TaskProductivity>} taskProductivity
+ * @property {(taskId: string, date: string, username?: string, signal?: AbortSignal) => Promise<TaskTimeline>} taskTimeline
  * @property {(signal?: AbortSignal) => Promise<SystemSettings>} settings
  * @property {(payload: SystemSettings, signal?: AbortSignal) => Promise<SystemSettings>} saveSettings
  * @property {(format: 'csv' | 'pdf', date: string, username?: string, signal?: AbortSignal) => Promise<Blob>} exportFile

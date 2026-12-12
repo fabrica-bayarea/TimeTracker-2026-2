@@ -5,6 +5,7 @@ Uso: python seed.py
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, Base, engine
+from app.schema_upgrades import apply_schema_upgrades
 from app import models
 
 DEFAULT_CATEGORIES = [
@@ -74,6 +75,7 @@ def seed_rules(db: Session, name_to_id: dict):
 
 def run():
     Base.metadata.create_all(bind=engine)
+    apply_schema_upgrades(engine)
     db = SessionLocal()
 
     try:
@@ -81,18 +83,13 @@ def run():
 
         seed_rules(db, name_to_id)
 
-        settings = (
-            db.query(models.SystemSettings)
-              .filter(models.SystemSettings.id == 1)
-              .first()
-        )
+        settings = db.query(models.SystemSettings).first()
 
         if not settings:
             db.add(models.SystemSettings(
-                id=1,
                 capture_interval_seconds=10,
-                idle_timeout_seconds=300)
-            )
+                idle_timeout_seconds=300,
+            ))
             db.commit()
 
         print("Seed concluído com sucesso.")

@@ -4,7 +4,6 @@ import { DashboardFilters } from '../components/DashboardFilters';
 import { DashboardMetrics } from '../components/overview/DashboardMetrics';
 import { LastActivityTable } from '../components/LastActivityTable';
 import { CategorySummary } from '../components/overview/CategorySummary';
-import { DashboardStatusNotice } from '../components/overview/DashboardStatusNotice';
 import { ErrorNotice } from '../../../shared/components/AsyncFeedback';
 import { PageHeader } from '../../../shared/components/PageHeader';
 import { todayIso } from '../../../shared/lib/date';
@@ -100,7 +99,6 @@ export function DashboardPage({
           </div>
         }
       />
-      <DashboardStatusNotice />
       {manager?.id && (
         <AssociationCodeCard
           key={manager.id}
@@ -187,14 +185,24 @@ export function DashboardPage({
           onRetry={taskAnalytics.retry}
         />
         <TaskProductivityCard
+          metrics={taskAnalytics.productivity}
+          available={taskAnalytics.productivityAvailable}
+          loading={taskAnalytics.productivityLoading}
+          error={taskAnalytics.productivityError}
           selectedTaskId={taskId}
           selectedTaskTitle={taskAnalytics.tasks.find((task) => task.id === taskId)?.title || ''}
+          onRetry={taskAnalytics.retryProductivity}
         />
         <TaskActivityTimeline
+          data={taskAnalytics.timeline}
+          available={taskAnalytics.timelineAvailable}
+          loading={taskAnalytics.timelineLoading}
+          error={taskAnalytics.timelineError}
           selectedTaskId={taskId}
           selectedTaskTitle={taskAnalytics.tasks.find((task) => task.id === taskId)?.title || ''}
           date={date}
           username={username}
+          onRetry={taskAnalytics.retryTimeline}
         />
       </section>
       {taskAnalytics.tasksError && (

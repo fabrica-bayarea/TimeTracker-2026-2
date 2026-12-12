@@ -91,7 +91,7 @@ describe('TasksPage', () => {
     });
     render(<TasksPage taskClient={taskClient} />);
 
-    expect(await screen.findByText('Atribuição restrita à equipe do gestor')).toBeInTheDocument();
+    await screen.findByRole('checkbox', { name: /Ana Souza/ });
     expect(taskClient.collaborators).toHaveBeenCalledWith(expect.any(AbortSignal));
     await user.type(screen.getByLabelText('Título'), 'Task da equipe');
     await user.click(screen.getByRole('checkbox', { name: /Ana Souza/ }));

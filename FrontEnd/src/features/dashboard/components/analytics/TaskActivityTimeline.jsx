@@ -71,7 +71,9 @@ export function TaskActivityTimeline({
       )}
       {!loading && !error && available && data == null && (
         <EmptyState className="mt-3">
-          Não há resposta de atividades para os filtros selecionados.
+          {selectedTaskId
+            ? 'Não há resposta de atividades para os filtros selecionados.'
+            : 'Selecione uma Task nos filtros acima para visualizar a linha do tempo.'}
         </EmptyState>
       )}
       {!loading && !error && available && validData && events.length === 0 && (
